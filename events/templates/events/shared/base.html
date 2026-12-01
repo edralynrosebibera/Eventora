@@ -12,12 +12,6 @@
 <a class="brand" href="{% url 'event-list' %}">Eventora</a>
 <a href="{% url 'register' %}">Register</a>
 <a href="{% url 'ticket-lookup' %}">Find ticket</a>
-{% if user.is_staff %}
-<a href="{% url 'staff-events' %}">Staff events</a>
-<form method="post" action="{% url 'staff-logout' %}">{% csrf_token %}<button class="quiet">Sign out</button></form>
-{% else %}
-<a href="{% url 'staff-login' %}">Staff sign-in</a>
-{% endif %}
 </nav></header>
 <main class="wrap">{% block content %}{% endblock %}</main>
 </body>

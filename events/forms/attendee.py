@@ -16,8 +16,14 @@ class RegistrationForm(forms.Form):
 
 
 class LookupForm(forms.Form):
-    ticket_code = forms.CharField(max_length=40)
-    email = forms.EmailField(max_length=254)
+    ticket_code = forms.CharField(
+        max_length=40,
+        widget=forms.TextInput(attrs={"placeholder": "EVT-?", "autocapitalize": "characters", "spellcheck": "false"}),
+    )
+    email = forms.EmailField(
+        max_length=254,
+        widget=forms.EmailInput(attrs={"autocomplete": "email", "placeholder": "you@example.com"}),
+    )
 
     def clean_ticket_code(self):
         return self.cleaned_data["ticket_code"].upper()

@@ -98,3 +98,35 @@ th small { display: block; margin-top: .35rem; font-weight: 400; }
 .saved-photo:has(input:checked) img { opacity: .4; }
 .saved-photo span { display: flex; gap: .4rem; align-items: center; }
 .staff-form .saved-photo input { width: auto; min-height: auto; }
+
+.staff-event-picker h2 { margin-top: .3rem; overflow-wrap: anywhere; }
+.staff-event-picker details { position: relative; }
+.staff-event-picker summary { list-style: none; }
+.staff-event-picker summary::-webkit-details-marker { display: none; }
+.staff-event-picker summary::after { content: "▾"; }
+.staff-event-options {
+  position: absolute;
+  z-index: 2;
+  inset: calc(100% + .35rem) 0 auto auto;
+  width: min(18rem, calc(100vw - 3rem));
+  max-height: 18rem;
+  margin: 0;
+  padding: .35rem;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  background: white;
+  box-shadow: 0 8px 22px #152a2522;
+}
+.staff-event-options a { display: grid; gap: .15rem; padding: .6rem; border-radius: .35rem; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.staff-event-options a:hover, .staff-event-options a[aria-current="page"] { background: var(--soft); }
+.check-in-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.check-in-card .result { margin-bottom: 0; padding: .8rem 1rem; }
+.check-in-card .result strong { display: block; margin-bottom: .15rem; font-size: 1.1rem; }
+.staff-attendee-table td { overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .check-in-form { grid-template-columns: minmax(0, 1fr); }
+  .staff-event-picker details { width: 100%; }
+  .staff-event-options { inset-inline: 0 auto; }
+}

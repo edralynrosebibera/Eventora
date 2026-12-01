@@ -127,3 +127,8 @@ button, input, select { font: inherit; }
   .mobile-brand { display: block; border-bottom: 1px solid var(--border); padding: .85rem 1.25rem; }
   .auth-body { padding-top: 1.5rem; }
 }
+
+.password-control { position: relative; }
+.field .password-control input { padding-inline-end: 3rem; }
+.password-toggle { position: absolute; right: .25rem; top: 0; bottom: 0; width: 2.5rem; display: grid; place-items: center; border: 0; border-radius: .4rem; background: transparent; color: var(--muted); cursor: pointer; }
+.password-toggle:hover { color: var(--primary); }

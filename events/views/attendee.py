@@ -4,118 +4,26 @@ from io import BytesIO
 
 import qrcode
 from qrcode.image.svg import SvgPathImage
-from django.contrib.auth import login
-from django.contrib.auth.decorators import login_required
-from django.contrib.auth.forms import UserCreationForm
-from django.contrib.auth.views import LoginView
 from django.db import transaction
-from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET, require_POST
 
 from ..forms.attendee import LookupForm, RegistrationForm
-from ..models import Event, EventPreference, Registration
-from .shared import event_data, interest_count, published_events, upcoming_events
+from ..models import Event, Registration
+from .shared import event_data, upcoming_events
 
 
-@login_required(login_url="attendee-login")
 @never_cache
 def event_list(request):
-    events = list(upcoming_events().annotate(interested_count=interest_count()))
-    preferences = {
-        preference.event_id: preference
-        for preference in request.user.event_preferences.filter(event__in=events)
-    }
-    posts = []
-    for event in events:
-        preference = preferences.get(event.pk)
-        posts.append({
-            **event_data(event),
-            "description": event.description,
-            "bookmarked": preference.bookmarked if preference else False,
-            "interested": preference.interested if preference else False,
-            "preferenceUrl": reverse("event-preference", args=[event.pk]),
-            "detailsUrl": reverse("event-detail", args=[event.pk]),
-            "interestedCount": event.interested_count,
-        })
-    registrations = request.user.event_registrations.select_related("event").order_by("event__starts_at", "pk")
-    my_events = [{
-        "id": registration.pk,
-        "title": registration.event.title,
-        "venue": registration.event.venue,
-        "startsAt": registration.event.starts_at.isoformat(),
-        "endsAt": registration.event.ends_at.isoformat(),
-        "status": registration.get_status_display(),
-        "ticketUrl": reverse("my-ticket", args=[registration.pk]),
-    } for registration in registrations]
+    events = list(upcoming_events())
+    posts = [{
+        **event_data(event),
+        "detailsUrl": reverse("event-detail", args=[event.pk]),
+    } for event in events]
     return render(request, "events/shared/react.html", {
-        "title": "Event feed", "screen": "feed",
-        "props": {
-            "posts": posts, "myEvents": my_events, "attendeeName": request.user.get_username(),
-            "isStaff": request.user.is_staff, "interestCountsUrl": reverse("event-interest-counts"),
-        },
-    })
-
-
-@login_required(login_url="attendee-login")
-@require_GET
-@never_cache
-def event_interest_counts(request):
-    counts = published_events().annotate(total=interest_count()).values_list("pk", "total")
-    return JsonResponse({"counts": dict(counts)})
-
-
-@login_required(login_url="attendee-login")
-@require_POST
-def event_preference(request, pk):
-    field = request.POST.get("field")
-    value = request.POST.get("value")
-    if field not in {"bookmarked", "interested"} or value not in {"true", "false"}:
-        return JsonResponse({"error": "Invalid preference."}, status=400)
-
-    with transaction.atomic():
-        event = get_object_or_404(published_events().select_for_update(), pk=pk)
-        preference, _ = EventPreference.objects.get_or_create(attendee=request.user, event=event)
-        setattr(preference, field, value == "true")
-        preference.save(update_fields=[field])
-        interested_count = event.preferences.filter(interested=True).count()
-    return JsonResponse({
-        "bookmarked": preference.bookmarked, "interested": preference.interested,
-        "interestedCount": interested_count,
-    })
-
-
-class AttendeeLoginView(LoginView):
-    template_name = "events/shared/react.html"
-
-    def get_default_redirect_url(self):
-        return reverse("event-list")
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        form = context["form"]
-        context.update(title="Attendee sign-in", screen="attendeeLogin", props={
-            "next": self.get_redirect_url(),
-            "username": form["username"].value() or "",
-            "errors": dict(form.errors),
-        })
-        return context
-
-
-@never_cache
-def attendee_signup(request):
-    if request.user.is_authenticated:
-        return redirect("event-list")
-    form = UserCreationForm(request.POST if request.method == "POST" else None)
-    if form.is_valid():
-        login(request, form.save())
-        return redirect("event-list")
-    return render(request, "events/shared/react.html", {
-        "title": "Create attendee account", "screen": "attendeeSignup",
-        "props": {"username": form["username"].value() or "", "errors": dict(form.errors)},
+        "title": "Upcoming events", "screen": "feed", "props": {"posts": posts},
     })
 
 
@@ -133,13 +41,13 @@ def save_registration(request, event, form):
                 form.add_error(None, "This event is full.")
             else:
                 registration = current.registrations.create(
-                    attendee=request.user if request.user.is_authenticated else None,
                     **form.cleaned_data, ticket_code="EVT-" + secrets.token_hex(12).upper(),
                 )
                 request.session["ticket_id"] = registration.pk
                 return redirect("ticket")
 
 
+@never_cache
 def event_detail(request, pk):
     event = get_object_or_404(upcoming_events(), pk=pk)
     form = RegistrationForm(request.POST if request.method == "POST" else None)
@@ -157,6 +65,7 @@ def event_detail(request, pk):
     })
 
 
+@never_cache
 def register(request):
     event_id = request.POST.get("event") if request.method == "POST" else request.GET.get("event")
     if not event_id and request.method == "GET":
@@ -186,7 +95,7 @@ def register(request):
     })
 
 
-
+@never_cache
 def ticket_lookup(request):
     form = LookupForm(request.POST if request.method == "POST" else None)
     if request.method == "POST":
@@ -196,19 +105,10 @@ def ticket_lookup(request):
                 email__iexact=form.cleaned_data["email"],
             ).first()
             if registration:
-                if request.user.is_authenticated:
-                    Registration.objects.filter(pk=registration.pk, attendee__isnull=True).update(attendee=request.user)
                 request.session["ticket_id"] = registration.pk
                 return redirect("ticket")
         form.add_error(None, "Ticket not found")
     return render(request, "events/attendee/lookup.html", {"form": form})
-
-
-@login_required(login_url="attendee-login")
-@never_cache
-def my_ticket(request, pk):
-    registration = get_object_or_404(request.user.event_registrations, pk=pk)
-    return render_ticket(request, registration)
 
 
 def ticket(request):

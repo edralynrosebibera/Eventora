@@ -4,28 +4,29 @@
 <header class="staff-heading">
   <a href="{% url 'staff-events' %}#events">← All staff events</a>
   <div class="spread">
-    <div><h1>Check in</h1><p>{{ event.title }}</p></div>
+    <h1>Ticket check-in</h1>
     <a class="button outline" href="{% url 'attendees' event.pk %}">View attendees</a>
   </div>
 </header>
-<section class="panel padded staff-narrow" aria-labelledby="check-in-heading">
-  <h2 id="check-in-heading">Ticket check-in</h2>
-  <p class="muted staff-hint">Type or paste a ticket code, or use a scanner that enters the code.</p>
-  {% if result %}
-    <div role="status" class="result narrow {{ tone }}">
-      <strong>{{ result }}</strong>
-      {% if attendee %}<div>{{ attendee }}</div>{% endif %}
-      {% if first_check_in %}<div>{{ first_check_in|date:"M j, Y g:i:s A" }} Cebu time</div>{% endif %}
-    </div>
-  {% endif %}
-  <form class="staff-form" method="post">
+{% include "events/staff/event_picker.html" with page="check-in" %}
+<section class="panel padded staff-narrow check-in-card" aria-labelledby="ticket-entry-title">
+  <h2 id="ticket-entry-title">Enter a ticket code</h2>
+  <p class="muted staff-hint" id="{{ form.ticket_code.auto_id }}_helptext">{{ form.ticket_code.help_text }}</p>
+  <form class="staff-form check-in-form" method="post" novalidate>
     {% csrf_token %}
     <div class="field">
       {{ form.ticket_code.label_tag }}
       {{ form.ticket_code }}
       {{ form.ticket_code.errors }}
     </div>
-    <div><button class="button">Check in</button></div>
+    <button class="button" type="submit">Check in</button>
   </form>
+  {% if result %}
+    <div role="status" aria-atomic="true" class="result narrow {{ tone }}">
+      <strong>{{ result }}</strong>
+      {% if attendee %}<div>{{ attendee }}</div>{% endif %}
+      {% if first_check_in %}<div>First check-in: {{ first_check_in|date:"M j, Y g:i:s A" }} Cebu time</div>{% endif %}
+    </div>
+  {% endif %}
 </section>
 {% endblock %}

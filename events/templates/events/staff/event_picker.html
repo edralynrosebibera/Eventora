@@ -1,0 +1,19 @@
+﻿<section class="panel padded staff-narrow staff-event-picker" aria-label="Selected event">
+  <div class="spread">
+    <div>
+      <p class="eyebrow muted">SELECTED EVENT</p>
+      <h2>{{ event.title }}</h2>
+    </div>
+    <details>
+      <summary class="button outline">Choose event</summary>
+      <ul class="staff-event-options" aria-label="Events">
+        {% for option in staff_event_choices %}
+          <li><a href="{% url page option.pk %}"{% if option.pk == event.pk %} aria-current="page"{% endif %}>
+            <span>{{ option.title }}</span>
+            <small>{{ option.starts_at|date:"M j, Y · g:i A" }} Cebu time</small>
+          </a></li>
+        {% endfor %}
+      </ul>
+    </details>
+  </div>
+</section>

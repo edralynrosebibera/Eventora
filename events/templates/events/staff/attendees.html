@@ -1,35 +1,54 @@
-{% extends "events/staff/staff_base.html" %}
+﻿{% extends "events/staff/staff_base.html" %}
 {% block title %}Attendees{% endblock %}
 {% block content %}
 <header class="staff-heading">
   <a href="{% url 'staff-events' %}#events">← All staff events</a>
   <div class="spread">
-    <div><h1>Attendees</h1><p>{{ event.title }}</p></div>
+    <h1>Attendees</h1>
     <a class="button" href="{% url 'check-in' event.pk %}">Check in</a>
   </div>
 </header>
-<div class="staff-totals">
+{% include "events/staff/event_picker.html" with page="attendees" %}
+<section class="staff-totals" aria-label="Event totals">
   <article class="panel metric"><p class="muted">Registered / capacity</p><strong>{{ registered }} / {{ event.capacity }}</strong></article>
   <article class="panel metric"><p class="muted">Checked in / registered</p><strong>{{ checked_in }} / {{ registered }}</strong></article>
-</div>
+</section>
 <section class="panel" aria-labelledby="guest-list">
   <div class="padded staff-list-heading">
     <h2 id="guest-list">Guest list</h2>
-    <form method="get" class="actions staff-search">
-      <label class="field" for="search">Name or ticket code<input type="search" id="search" name="q" value="{{ q }}"></label>
-      <button class="button">Search</button>
+    <form method="get" class="actions staff-search" role="search" aria-label="Guest list">
+      <label class="field" for="search">Name or ticket code
+        <input type="search" id="search" name="q" value="{{ q }}" placeholder="Search attendees">
+      </label>
+      <button class="button" type="submit">Search</button>
       {% if q %}<a class="button outline" href="{% url 'attendees' event.pk %}">Clear</a>{% endif %}
     </form>
   </div>
   <div class="table-scroll" tabindex="0" role="region" aria-label="Attendees table">
-    <table>
-      <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Mobile</th><th scope="col">Ticket code</th><th scope="col">Registered at (Cebu)</th><th scope="col">Status</th></tr></thead>
+    <table class="staff-attendee-table">
+      <thead>
+        <tr>
+          <th scope="col">Name</th><th scope="col">Email</th><th scope="col">Mobile</th>
+          <th scope="col">Ticket code</th><th scope="col">Registered at (Cebu)</th><th scope="col">Check-in status</th>
+        </tr>
+      </thead>
       <tbody>
-      {% for registration in registrations %}
-        <tr><th scope="row">{{ registration.full_name }}</th><td>{{ registration.email }}</td><td>{{ registration.mobile }}</td><td><code>{{ registration.ticket_code }}</code></td><td>{{ registration.registered_at|date:"M j, Y g:i A" }}</td><td><span class="tag{% if registration.checked_in_at %} green{% endif %}">{{ registration.get_status_display }}</span></td></tr>
-      {% empty %}
-        <tr><td colspan="6">{% if q %}No matching registrations.{% else %}No registrations yet.{% endif %}</td></tr>
-      {% endfor %}
+        {% for registration in registrations %}
+          <tr>
+            <th scope="row">{{ registration.full_name }}</th>
+            <td>{{ registration.email }}</td>
+            <td>{{ registration.mobile }}</td>
+            <td><code>{{ registration.ticket_code }}</code></td>
+            <td>{{ registration.registered_at|date:"M j, Y g:i A" }}</td>
+            <td>{% if registration.status == "checked_in" %}
+              <span class="tag green">Checked in</span>
+            {% else %}
+              <span class="tag">Not checked in</span>
+            {% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6">{% if q %}No matching registrations.{% else %}No registrations yet.{% endif %}</td></tr>
+        {% endfor %}
       </tbody>
     </table>
   </div>
