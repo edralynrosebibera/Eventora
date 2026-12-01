@@ -171,22 +171,28 @@ def event_interested(request, pk):
 
 
 @staff_required
+@never_cache
 def attendees(request, pk):
     event = get_object_or_404(Event, pk=pk)
     registrations = event.registrations.all()
     term = request.GET.get("q", "").strip()
     return render(request, "events/staff/attendees.html", {
         "event": event, "registered": registrations.count(), "q": term,
+        "staff_event_choices": Event.objects.only("title", "starts_at"),
         "checked_in": registrations.filter(status=Registration.Status.CHECKED_IN).count(),
         "registrations": registrations.filter(Q(full_name__icontains=term) | Q(ticket_code__icontains=term)),
     })
 
 
 @staff_required
+@never_cache
 def check_in(request, pk):
     event = get_object_or_404(Event, pk=pk)
     form = CheckInForm(request.POST if request.method == "POST" else None)
-    context = {"event": event, "form": form}
+    context = {
+        "event": event, "form": form,
+        "staff_event_choices": Event.objects.only("title", "starts_at"),
+    }
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             registration = event.registrations.select_for_update().filter(ticket_code=form.cleaned_data["ticket_code"]).first()

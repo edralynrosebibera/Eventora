@@ -1,5 +1,13 @@
 import React, { useRef, useState } from "react";
+import { CalendarDays } from "lucide-react";
 import { urls } from "../shared/runtime";
+
+function GalleryPhoto({ photo, alt, eager }) {
+  const [source, setSource] = useState(photo);
+  if (!source) return <div className="gallery-placeholder"><CalendarDays aria-hidden="true" /><span>Photo unavailable</span></div>;
+  return <img src={source} alt={source === urls.eventImage ? "" : alt} width="1200" height="800"
+    loading={eager ? undefined : "lazy"} onError={() => setSource(source === urls.eventImage ? null : urls.eventImage)} />;
+}
 
 export function EventGallery({ event }) {
   const photos = event.photoUrls?.length ? event.photoUrls : [urls.eventImage];
@@ -19,8 +27,8 @@ export function EventGallery({ event }) {
       const element = scroll.currentTarget;
       if (element.clientWidth) setIndex(Math.round(element.scrollLeft / element.clientWidth));
     }}>
-      {photos.map((photo, position) => <img key={photo} src={photo} alt={event.photoUrls?.length
-        ? event.title + " photo " + (position + 1) : ""} width="1200" height="800" loading={position ? "lazy" : undefined} />)}
+      {photos.map((photo, position) => <GalleryPhoto key={photo} photo={photo}
+        alt={event.title + " photo " + (position + 1)} eager={position === 0} />)}
     </div>
     {photos.length > 1 && <div className="gallery-controls">
       <button className="button outline" type="button" aria-label="Previous photo" disabled={index <= 0}

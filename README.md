@@ -58,13 +58,11 @@ Run npm.cmd run dev to rebuild React and CSS while editing the frontend.
 | events/templates/events | Attendee, staff, and shared Django templates |
 | events/static/events | Attendee assets and the stylesheet for server-rendered attendee pages |
 
-## Attendee feed
+## Attendee registration
 
-Sign in and scroll through upcoming events. **Bookmark** saves a post to the Bookmarks filter. **Interested** is a reaction that adds one to the event's count. Open the event title or **View details** to see the event description, then choose **Register** to claim a spot.
+Open the public event list to see upcoming events and remaining spots. Select an event to open its details, then choose **Register** or **Find ticket**. Registration and ticket lookup are available without an account.
 
-**My Events** lists registrations made while signed in, with a link to each QR ticket. For an earlier registration made while signed out, sign in and find the ticket using its code and registration email to add it to My Events.
-
-Direct registration and ticket lookup links remain available for the original event workflow.
+Keep your ticket code and registration email to retrieve the QR ticket from any device.
 
 ## Data model and rules
 

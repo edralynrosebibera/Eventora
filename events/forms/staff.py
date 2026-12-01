@@ -6,7 +6,11 @@ from ..models import Event, EventPhoto
 class CheckInForm(forms.Form):
     ticket_code = forms.CharField(
         max_length=40,
-        widget=forms.TextInput(attrs={"autofocus": True, "autocomplete": "off"}),
+        help_text="Type or paste the code, or scan a ticket with a scanner that types the code.",
+        widget=forms.TextInput(attrs={
+            "autofocus": True, "autocomplete": "off", "autocapitalize": "characters",
+            "spellcheck": "false", "placeholder": "EVT-?",
+        }),
     )
 
     def clean_ticket_code(self):

@@ -81,8 +81,14 @@ class LevelOneTests(TestCase):
         self.client.force_login(attendee)
         self.assertEqual(self.client.get(attendees).status_code, 302)
         self.client.force_login(self.staff)
+        check_in_page = self.client.get(check_in)
+        self.assertContains(check_in_page, "Choose event")
+        self.assertContains(check_in_page, reverse("check-in", args=[self.other.pk]))
+        self.assertContains(self.client.get(attendees), "Not checked in")
         for code in ("EVT-000001", other_ticket):
-            self.assertContains(self.client.post(check_in, {"ticket_code": code}), "Invalid ticket")
+            invalid = self.client.post(check_in, {"ticket_code": code})
+            self.assertContains(invalid, "Invalid ticket")
+            self.assertContains(invalid, 'class="result narrow error"')
         response = self.client.post(check_in, {"ticket_code": registration.ticket_code})
         self.assertContains(response, 'class="result narrow success"')
         self.assertContains(response, "Alex Reyes")
@@ -99,6 +105,10 @@ class LevelOneTests(TestCase):
         self.assertContains(response, "1 / 2")
         self.assertContains(response, "1 / 1")
         self.assertContains(response, registration.ticket_code)
+        self.assertContains(response, registration.email)
+        self.assertContains(response, registration.mobile)
+        self.assertContains(self.client.get(attendees, {"q": registration.ticket_code.lower()}), registration.full_name)
+        self.assertContains(self.client.get(attendees, {"q": other_ticket}), "No matching registrations.")
 
     def test_check_in_requires_event_day(self):
         self.register()
@@ -150,65 +160,22 @@ class LevelOneTests(TestCase):
         self.assertEqual(event["checkedIn"], 0)
         self.assertEqual(response.context["props"]["recent"][0]["name"], "Alex Reyes")
 
-    def test_attendee_account_and_feed(self):
-        feed = reverse("event-list")
-        login = reverse("attendee-login")
-        self.assertRedirects(self.client.get(feed), login + "?next=/")
-        credentials = {"username": "meetup-guest", "password": "sample-strong-password-42"}
-        self.assertRedirects(self.client.post(reverse("attendee-signup"), {
-            "username": credentials["username"],
-            "password1": credentials["password"],
-            "password2": credentials["password"],
-        }), feed)
-        self.assertFalse(get_user_model().objects.get(username=credentials["username"]).is_staff)
-        self.client.logout()
-        self.assertRedirects(self.client.post(login, credentials), feed)
-        self.assertContains(self.client.get(feed), self.event.title)
-
-    def test_preferences_persist_per_account_without_registering(self):
-        endpoint = reverse("event-preference", args=[self.event.pk])
-        feed = reverse("event-list")
-        self.assertEqual(self.client.post(endpoint, {"field": "bookmarked", "value": "true"}).status_code, 302)
-        attendee = get_user_model().objects.create_user(username="first-attendee")
-        second = get_user_model().objects.create_user(username="second-attendee")
-        self.client.force_login(attendee)
-        self.assertEqual(self.client.get(endpoint).status_code, 405)
-        self.assertEqual(self.client.post(endpoint, {"field": "status", "value": "true"}).status_code, 400)
-        self.assertEqual(self.client.post(endpoint, {"field": "bookmarked", "value": "true"}).json(), {
-            "bookmarked": True, "interested": False, "interestedCount": 0,
-        })
-        self.assertEqual(self.client.post(endpoint, {"field": "interested", "value": "true"}).json(), {
-            "bookmarked": True, "interested": True, "interestedCount": 1,
-        })
-        self.assertContains(self.client.get(feed), '"bookmarked": true, "interested": true')
-        self.assertEqual(Registration.objects.count(), 0)
-        self.client.force_login(second)
-        self.assertNotContains(self.client.get(feed), '"bookmarked": true')
-        self.client.force_login(attendee)
-        self.assertEqual(self.client.post(endpoint, {"field": "bookmarked", "value": "false"}).json(), {
-            "bookmarked": False, "interested": True, "interestedCount": 1,
-        })
-        Event.objects.filter(pk=self.event.pk).update(status="draft")
-        self.assertEqual(self.client.post(endpoint, {"field": "interested", "value": "false"}).status_code, 404)
-        self.assertNotContains(self.client.get(feed), self.event.title)
-
-
-    def test_my_events_only_shows_owned_registrations(self):
-        owner = get_user_model().objects.create_user(username="ticket-owner")
-        guest = get_user_model().objects.create_user(username="other-guest")
-        self.client.force_login(owner)
-        details = self.client.get(reverse("event-detail", args=[self.event.pk]))
-        self.assertContains(details, self.event.description)
-        self.assertContains(details, reverse("register") + "?event=" + str(self.event.pk))
-        self.register()
-        registration = Registration.objects.get()
-        self.assertEqual(registration.attendee, owner)
-        ticket_url = reverse("my-ticket", args=[registration.pk])
-        self.assertContains(self.client.get(reverse("event-list")), ticket_url)
-        self.assertContains(self.client.get(ticket_url), registration.ticket_code)
-        self.client.force_login(guest)
-        self.assertNotContains(self.client.get(reverse("event-list")), ticket_url)
-        self.assertEqual(self.client.get(ticket_url).status_code, 404)
+    def test_public_event_list_shows_upcoming_events_and_remaining_capacity(self):
+        ended = Event.objects.create(
+            title="Past meetup", venue="Cebu", description="Past event",
+            starts_at=timezone.now() - timedelta(days=2),
+            ends_at=timezone.now() - timedelta(days=1), capacity=10, status="published",
+        )
+        self.register(self.other)
+        response = Client().get(reverse("event-list"))
+        posts = {post["id"]: post for post in response.context["props"]["posts"]}
+        self.assertEqual(posts[self.event.pk]["spots"], self.event.capacity)
+        self.assertEqual(posts[self.other.pk]["spots"], 0)
+        self.assertNotIn(ended.pk, posts)
+        self.assertContains(response, reverse("event-detail", args=[self.event.pk]))
+        self.assertNotContains(response, "/account/login/")
+        lookup = self.client.get(reverse("ticket-lookup"))
+        self.assertNotContains(lookup, reverse("staff-login"))
 
     def test_seeded_staff_login_and_attendee_access_boundary(self):
         password = "test-only-demo-password"
@@ -370,42 +337,25 @@ class LevelOneTests(TestCase):
         self.assertFalse(Event.objects.filter(pk=self.event.pk).exists())
         self.assertFalse(Registration.objects.filter(event_id=self.event.pk).exists())
 
-    def test_interested_counts_are_shared_but_reaction_identities_are_staff_only(self):
-        users = get_user_model().objects
-        first = users.create_user(username="first-reactor")
-        second = users.create_user(username="second-reactor")
-        first_browser, second_browser = Client(), Client()
-        first_browser.force_login(first)
-        second_browser.force_login(second)
-        event_id = str(self.event.pk)
-        source = reverse("event-interest-counts")
+    def test_existing_reactions_are_visible_only_to_staff(self):
+        attendee = get_user_model().objects.create_user(username="past-reactor")
+        self.event.preferences.create(attendee=attendee, interested=True)
         details = reverse("event-interested", args=[self.event.pk])
-        react = reverse("event-preference", args=[self.event.pk])
-
-        self.assertEqual(first_browser.get(source).json()["counts"][event_id], 0)
-        self.assertEqual(first_browser.post(react, {"field": "interested", "value": "true"}).json()["interestedCount"], 1)
-        self.assertEqual(second_browser.get(source).json()["counts"][event_id], 1)
-        self.assertEqual(second_browser.post(react, {"field": "interested", "value": "true"}).json()["interestedCount"], 2)
-        self.assertEqual(second_browser.post(react, {"field": "interested", "value": "true"}).json()["interestedCount"], 2)
-        count_response = first_browser.get(source)
-        self.assertEqual(count_response.json()["counts"][event_id], 2)
-        self.assertNotContains(count_response, second.username)
-        self.assertIn("no-store", count_response.headers["Cache-Control"])
-        feed = first_browser.get(reverse("event-list"))
-        self.assertEqual(next(post for post in feed.context["props"]["posts"] if post["id"] == self.event.pk)["interestedCount"], 2)
-        self.assertNotContains(feed, second.username)
-        self.assertRedirects(first_browser.get(details), reverse("staff-login") + "?next=" + details)
-        self.assertRedirects(self.client.get(source), reverse("attendee-login") + "?next=" + source)
-
-        self.register()
+        self.assertNotContains(self.client.get(reverse("event-list")), attendee.username)
+        self.assertRedirects(self.client.get(details), reverse("staff-login") + "?next=" + details)
         self.client.force_login(self.staff)
-        dashboard = self.client.get(reverse("staff-events"))
-        event = next(item for item in dashboard.context["props"]["events"] if item["id"] == self.event.pk)
-        self.assertEqual((event["registered"], event["interestedCount"]), (1, 2))
-        self.assertEqual(event["interestedUrl"], details)
-        response = self.client.get(details)
-        self.assertContains(response, first.username)
-        self.assertContains(response, second.username)
-        first_browser.post(react, {"field": "interested", "value": "false"})
-        self.assertEqual(second_browser.get(source).json()["counts"][event_id], 1)
-        self.assertNotContains(self.client.get(details), first.username)
+        self.assertContains(self.client.get(details), attendee.username)
+
+    def test_same_browser_can_register_another_attendee_when_seats_remain(self):
+        register = reverse("register")
+        registration_url = reverse("ticket")
+        data = {**self.details, "event": self.event.pk}
+        self.assertRedirects(self.client.post(register, data), registration_url)
+        detail = self.client.get(reverse("event-detail", args=[self.event.pk]))
+        self.assertEqual(detail.context["props"]["event"]["spots"], 1)
+        self.assertNotContains(detail, "registeredTicketUrl")
+        another = {**data, "full_name": "Jamie Cruz", "email": "jamie@example.com"}
+        self.assertRedirects(self.client.post(register, another), registration_url)
+        self.assertEqual(self.event.registrations.count(), 2)
+        full = self.client.get(reverse("event-detail", args=[self.event.pk]))
+        self.assertEqual(full.context["props"]["event"]["spots"], 0)

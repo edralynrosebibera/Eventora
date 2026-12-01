@@ -1,5 +1,5 @@
-import React from "react";
-import { Activity, CalendarDays, MapPin, TicketCheck, ArrowRight } from "lucide-react";
+import React, { useState } from "react";
+import { Activity, CalendarDays, MapPin, TicketCheck, ArrowRight, Eye, EyeOff } from "lucide-react";
 import { urls, localDate, localTime } from "./runtime";
 
 export function schedule(event) {
@@ -17,9 +17,9 @@ export function Brand({ href = urls.home }) {
   </a>;
 }
 
-export function EventDetails({ event }) {
+export function EventDetails({ event, showTimezone = false }) {
   return <div className="event-details">
-    <p><CalendarDays aria-hidden="true" />{schedule(event)}</p>
+    <p><CalendarDays aria-hidden="true" />{schedule(event)}{showTimezone && " (Cebu time)"}</p>
     <p><MapPin aria-hidden="true" />{event.venue}</p>
   </div>;
 }
@@ -61,12 +61,23 @@ export function Errors({ errors, field }) {
   </ul> : null;
 }
 
-export function Field({ errors, name, label, help, ...input }) {
+export function Field({ errors, name, label, help, type, ...input }) {
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const password = type === "password";
   const invalid = Boolean(errors[name]?.length);
+  const descriptionIds = [invalid && name + "-errors", help && name + "-help"].filter(Boolean).join(" ");
+  const control = <input {...input} type={password && passwordVisible ? "text" : type} id={name} name={name}
+    required aria-invalid={invalid || undefined} aria-describedby={descriptionIds || undefined} />;
   return <div className="field">
     <label htmlFor={name}>{label}</label>
-    <input {...input} id={name} name={name} required aria-invalid={invalid || undefined}
-      aria-describedby={[invalid && name + "-errors", help && name + "-help"].filter(Boolean).join(" ") || undefined} />
+    {password ? <div className="password-control">
+      {control}
+      <button className="password-toggle" type="button" aria-controls={name}
+        aria-label={(passwordVisible ? "Hide " : "Show ") + label.toLowerCase()}
+        onClick={() => setPasswordVisible((visible) => !visible)}>
+        {passwordVisible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+      </button>
+    </div> : control}
     {help && <small id={name + "-help"}>{help}</small>}
     <Errors errors={errors} field={name} />
   </div>;

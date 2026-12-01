@@ -8,14 +8,9 @@ from events.views import attendee, staff
 
 urlpatterns = [
     path("", attendee.event_list, name="event-list"),
-    path("account/login/", attendee.AttendeeLoginView.as_view(), name="attendee-login"),
-    path("account/signup/", attendee.attendee_signup, name="attendee-signup"),
-    path("events/interest-counts/", attendee.event_interest_counts, name="event-interest-counts"),
-    path("events/<int:pk>/preference/", attendee.event_preference, name="event-preference"),
     path("register/", attendee.register, name="register"),
     path("events/<int:pk>/", attendee.event_detail, name="event-detail"),
     path("tickets/find/", attendee.ticket_lookup, name="ticket-lookup"),
-    path("tickets/mine/<int:pk>/", attendee.my_ticket, name="my-ticket"),
     path("tickets/view/", attendee.ticket, name="ticket"),
     path("staff/login/", staff.StaffLoginView.as_view(), name="staff-login"),
     path("staff/logout/", auth_views.LogoutView.as_view(), name="staff-logout"),
