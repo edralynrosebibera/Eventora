@@ -26,6 +26,24 @@ Open http://127.0.0.1:8000/. The seed command creates two published events on th
 
 The demo staff username is `demo-staff`. The password is `Eventora-demo-2026!` when using the example settings. Django hashes it when creating the account. Staff can open **Staff events** for attendee lists and check-in or use **Create an event** to open the staff event form. Staff may attach up to five optional event photos. Attendees can swipe through them in event details and on the registration screen. Local uploads are stored in the ignored media/ folder.
 
+## Connect Supabase PostgreSQL
+
+In your Supabase project, open **Connect**, choose **Session pooler**, and copy the connection URI on port 5432. Set **DATABASE_URL** in your local .env to the complete URI with your database password. Percent-encode reserved characters in the password. Leave DATABASE_URL blank to keep using local SQLite.
+
+Eventora connects through Django. For a project dedicated to Eventora, disable the Supabase Data API before creating Django tables so the app database is accessed only through the backend. Django continues to handle accounts and sessions. Event photos remain in local media storage.
+
+From the project directory, install the PostgreSQL driver and set up the database.
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe manage.py migrate
+.venv\Scripts\python.exe manage.py seed_demo
+```
+
+Use seed_demo for a demo database. Set a unique DJANGO_SECRET_KEY and demo password before sharing a running instance. Restart Django after setting DATABASE_URL. Migrations create the schema in the selected database. Existing SQLite accounts, events, and tickets stay in the SQLite file unless transferred separately.
+
+See [Supabase connection options](https://supabase.com/docs/guides/database/connecting-to-postgres).
+
 ## React screens
 
 Sign in at /staff/login/, register for an event from its details page, or open the staff dashboard at /staff/. The React screens use Django sessions, CSRF-protected forms, and current database records. The dashboard searches the 12 most recent registrations. Use an event's Attendees link to search its full guest list.
@@ -49,7 +67,7 @@ Direct registration and ticket lookup links remain available for the original ev
 | Django User | Attendee or staff identity, hashed password, staff flag, and permissions |
 | EventPreference | Bookmark and interest settings for an attendee and event |
 
-Django stores timezone-aware instants and displays them in Asia/Manila. Registration normalizes email and the database enforces one registration per event and email, regardless of casing. SQLite uses immediate transactions so concurrent writes serialize before the server reads capacity or the ticket status. Check-in is scoped to the selected event and a new check-in can only happen on the event's Cebu date. Ticket lookup requires both the code and the email before the browser session can display the ticket.
+Django stores timezone-aware instants and displays them in Asia/Manila. Registration normalizes email and the database enforces one registration per event and email, regardless of casing. SQLite uses immediate transactions. PostgreSQL locks the event row before checking registration capacity and the registration row before recording a check-in. Check-in is scoped to the selected event and a new check-in can only happen on the event's Cebu date. Ticket lookup requires both the code and the email before the browser session can display the ticket.
 
 ## Acceptance checklist
 

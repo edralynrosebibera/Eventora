@@ -154,7 +154,7 @@ def event_data(event):
 
 def save_registration(request, event, form):
     with transaction.atomic():
-        current = Event.objects.filter(pk=event.pk).first()
+        current = Event.objects.select_for_update().filter(pk=event.pk).first()
         if current is None or current.status != "published" or current.ends_at <= timezone.now():
             form.add_error(None, "Registration is closed.")
         elif current.registrations.filter(email__iexact=form.cleaned_data["email"]).exists():
@@ -342,7 +342,7 @@ def check_in(request, pk):
     context = {"event": event, "form": form}
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
-            registration = event.registrations.filter(ticket_code=form.cleaned_data["ticket_code"]).first()
+            registration = event.registrations.select_for_update().filter(ticket_code=form.cleaned_data["ticket_code"]).first()
             if registration is None:
                 context.update(result="Invalid ticket", tone="error")
             elif registration.status == Registration.Status.CHECKED_IN:
