@@ -1,13 +1,54 @@
-﻿{% extends "events/base.html" %}
-{% block title %}Your ticket{% endblock %}
-{% block content %}
-<h1>Your ticket</h1>
-<article class="card narrow">
-<h2>{{ event.title }}</h2>
-{% include "events/schedule.html" %}
-<p>Attendee <strong>{{ registration.full_name }}</strong></p>
-<img class="qr" width="240" height="240" alt="Check-in QR code for {{ registration.ticket_code }}" src="data:image/svg+xml;base64,{{ qr }}">
-<p>Ticket code <code>{{ registration.ticket_code }}</code></p>
-<p>Save this code. You can use it with your registration email to find your ticket again.</p>
-</article>
-{% endblock %}
+{% load static tz %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your ticket | Eventora</title>
+  <link rel="stylesheet" href="{% static 'events/react/app.css' %}">
+  <script src="{% static 'events/ticket.js' %}" defer></script>
+</head>
+<body>
+  <header class="feed-header">
+    <div class="feed-header-inner">
+      <a class="brand" href="{% url 'event-list' %}"><span class="brand-icon" aria-hidden="true">✓</span><span>Eventora</span></a>
+      <a class="button outline" href="{% url 'ticket-lookup' %}">Find a ticket</a>
+    </div>
+  </header>
+
+  <main class="ticket-page">
+    <a class="ticket-back" href="{% url 'event-list' %}">← Back to events</a>
+    <h1>Your ticket</h1>
+    <article class="panel ticket-card" aria-labelledby="ticket-event">
+      <div class="ticket-info">
+        <div class="spread">
+          <span class="eyebrow">EVENT TICKET</span>
+          <span class="tag green">{{ registration.get_status_display }}</span>
+        </div>
+        <h2 id="ticket-event">{{ event.title }}</h2>
+        <dl class="ticket-details">
+          <div><dt>Attendee</dt><dd>{{ registration.full_name }}</dd></div>
+          <div><dt>Date and time</dt><dd>
+            {% if event.starts_at|localtime|date:"Y-m-d" == event.ends_at|localtime|date:"Y-m-d" %}
+              {{ event.starts_at|date:"F j, Y" }}<br>{{ event.starts_at|date:"g:i A" }} &ndash; {{ event.ends_at|date:"g:i A" }}
+            {% else %}
+              {{ event.starts_at|date:"F j, Y, g:i A" }}<br>to {{ event.ends_at|date:"F j, Y, g:i A" }}
+            {% endif %}
+            <span class="ticket-timezone">Cebu time</span>
+          </dd></div>
+          <div><dt>Venue</dt><dd>{{ event.venue }}</dd></div>
+        </dl>
+      </div>
+      <section class="ticket-scan" aria-labelledby="ticket-check-in">
+        <h3 id="ticket-check-in">Scan at check-in</h3>
+        <img class="ticket-qr" width="240" height="240" alt="QR code for ticket {{ registration.ticket_code }}" src="data:image/svg+xml;base64,{{ qr }}">
+        <p class="eyebrow muted">TICKET CODE</p>
+        <code class="ticket-code" id="ticket-code">{{ registration.ticket_code }}</code>
+        <button class="button outline ticket-copy" type="button" id="copy-ticket-code" hidden>Copy ticket code</button>
+        <p class="ticket-copy-status" id="ticket-copy-status" role="status"></p>
+      </section>
+    </article>
+    <p class="ticket-help">Save this code to <a href="{% url 'ticket-lookup' %}">find your ticket</a> later with your registration email.</p>
+  </main>
+</body>
+</html>

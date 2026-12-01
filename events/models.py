@@ -77,3 +77,11 @@ class EventPreference(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["attendee", "event"], name="unique_attendee_event_preference"),
         ]
+
+
+class EventPhoto(models.Model):
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="photos")
+    image = models.ImageField(upload_to="event-photos/")
+
+    class Meta:
+        ordering = ["pk"]

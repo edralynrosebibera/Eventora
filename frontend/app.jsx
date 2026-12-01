@@ -122,42 +122,34 @@ function Login({ featured, errors, username, next }) {
   </AuthLayout>;
 }
 
-function Register({ events, selectedId, featured, errors, values }) {
-  const [selection, setSelection] = useState(String(selectedId));
-  const selected = events.find((event) => String(event.id) === selection);
-  return <AuthLayout previewEvent={selected || featured}>
+function Register({ event: selectedEvent, detailsUrl, errors, values, events, selectedId }) {
+  const event = selectedEvent ?? events?.find((item) => item.id === selectedId);
+  return <AuthLayout previewEvent={event} topAction={<a href={detailsUrl || urls.home}>{detailsUrl ? "Back to event details" : "Back to event feed"}</a>}>
     <FormTitle icon={Ticket} label="FREE EVENT REGISTRATION" title="Save your seat"
       description="Add your details to join the guest list." />
-    {selected && <section className="panel event-summary">
-      <div className="spread"><div><span className="eyebrow muted">SELECTED EVENT</span><h3>{selected.title}</h3></div>
-        <Tag status={selected.spots ? selected.spots + " spots left" : "Full"} tone={selected.spots ? "green" : "amber"} />
-      </div>
-      <EventDetails event={selected} />
-      <p className="mobile-event-preview post-description">{selected.description}</p>
-    </section>}
-    {events.length ? <form method="post" action={urls.register} className="auth-form" noValidate>
-      <Csrf />
-      <Field errors={errors} name="full_name" label="Full name" autoComplete="name" defaultValue={values.full_name} placeholder="Enter your full name" />
-      <Field errors={errors} name="email" label="Email address" type="email" autoComplete="email" defaultValue={values.email} placeholder="you@example.com" />
-      <Field errors={errors} name="mobile" label="Mobile number" type="tel" inputMode="numeric"
-        autoComplete="tel" defaultValue={values.mobile} placeholder="09XXXXXXXXX" help="Use 11 digits starting with 09." />
-      <div className="field">
-        <label htmlFor="event">Event</label>
-        <select id="event" name="event" value={selection} onChange={(event) => setSelection(event.target.value)}
-          aria-invalid={Boolean(errors.event?.length)} aria-describedby={errors.event?.length ? "event-errors" : undefined}>
-          <option value="" disabled>Choose an event</option>
-          {events.map((event) => <option key={event.id} value={event.id} disabled={!event.spots}>
-            {event.title} · {event.spots ? event.spots + " spots left" : "Full"}
-          </option>)}
-        </select>
-        <Errors errors={errors} field="event" />
-      </div>
-      <Errors errors={errors} field="__all__" />
-      <Submit disabled={!selected?.spots}>Register for free</Submit>
-    </form> : <p className="muted">There are no upcoming events available for registration.</p>}
+    {event ? <>
+      <section className="panel event-summary">
+        <div className="spread"><div><span className="eyebrow muted">SELECTED EVENT</span><h3>{event.title}</h3></div>
+          <Tag status={event.spots ? event.spots + " spots left" : "Full"} tone={event.spots ? "green" : "amber"} />
+        </div>
+        <EventDetails event={event} />
+        <div className="mobile-event-preview registration-gallery"><EventPreview event={event} /></div>
+      </section>
+      <form method="post" action={urls.register} className="auth-form" noValidate>
+        <Csrf />
+        <input type="hidden" name="event" value={event.id} />
+        <Field errors={errors} name="full_name" label="Full name" autoComplete="name" defaultValue={values.full_name} placeholder="Enter your full name" />
+        <Field errors={errors} name="email" label="Email address" type="email" autoComplete="email" defaultValue={values.email} placeholder="you@example.com" />
+        <Field errors={errors} name="mobile" label="Mobile number" type="tel" inputMode="numeric"
+          autoComplete="tel" defaultValue={values.mobile} placeholder="09XXXXXXXXX" help="Use 11 digits starting with 09." />
+        <Errors errors={errors} field="__all__" />
+        <Submit disabled={!event.spots}>Register for free</Submit>
+      </form>
+    </> : <p className="post-description">Choose an available event from the <a href={urls.home}>event feed</a> to register.</p>}
     <p className="form-foot">Already registered? <a href={urls.lookup}>Find your ticket</a></p>
   </AuthLayout>;
 }
+
 
 const navigation = [
   ["Overview", "#overview", LayoutDashboard], ["Events", "#events", CalendarDays],
@@ -412,16 +404,48 @@ function AttendeeSignup(props) {
   return <AttendeeAccount {...props} signup />;
 }
 
+function EventGallery({ event }) {
+  const photos = event.photoUrls?.length ? event.photoUrls : [urls.eventImage];
+  const track = useRef(null);
+  const [index, setIndex] = useState(0);
+
+  function moveTo(nextIndex) {
+    const element = track.current;
+    element.scrollTo({
+      left: nextIndex * element.clientWidth,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  }
+
+  return <div className="event-gallery" role="group" aria-label={event.title + " photos"}>
+    <div className="gallery-track" ref={track} onScroll={(scroll) => {
+      const element = scroll.currentTarget;
+      if (element.clientWidth) setIndex(Math.round(element.scrollLeft / element.clientWidth));
+    }}>
+      {photos.map((photo, position) => <img key={photo} src={photo} alt={event.photoUrls?.length
+        ? event.title + " photo " + (position + 1) : ""} width="1200" height="800" loading={position ? "lazy" : undefined} />)}
+    </div>
+    {photos.length > 1 && <div className="gallery-controls">
+      <button className="button outline" type="button" aria-label="Previous photo" disabled={index <= 0}
+        onClick={() => moveTo(index - 1)}>←</button>
+      <span aria-live="polite">{index + 1} / {photos.length}</span>
+      <button className="button outline" type="button" aria-label="Next photo" disabled={index >= photos.length - 1}
+        onClick={() => moveTo(index + 1)}>→</button>
+    </div>}
+  </div>;
+}
+
 function EventPreview({ event }) {
   return <div className="event-preview">
-    <img src={urls.eventImage} alt="" width="1200" height="800" />
+    <EventGallery key={event.id} event={event} />
     {event.description && <p>{event.description}</p>}
   </div>;
 }
 
+
 function EventDetailContent({ event, registerUrl }) {
   return <>
-    <img className="detail-cover" src={urls.eventImage} alt="" width="1200" height="800" />
+    <EventGallery key={event.id} event={event} />
     <div className="detail-content">
       <h1 id="event-detail-title">{event.title}</h1>
       {event.description && <p className="post-description">{event.description}</p>}

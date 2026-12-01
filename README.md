@@ -24,11 +24,11 @@ Set a unique `DJANGO_SECRET_KEY` in `.env`. Keep `.env` out of Git. Then run:
 
 Open http://127.0.0.1:8000/. The seed command creates two published events on the current Cebu date. Cebu Dev Meetup 2026 has 30 spots. Cebu Web Workshop already has both spots filled. The command preserves existing demo events and their registrations. To demo again on another date, point `EVENTORA_DB_PATH` in `.env` to a fresh SQLite file and rerun migrate and seed, or update the event dates in Django admin.
 
-The demo staff username is `demo-staff`. The password is `Eventora-demo-2026!` when using the example settings. Django hashes it when creating the account. Staff can open **Staff events** for attendee lists and check-in or use **Create an event** to open Django admin.
+The demo staff username is `demo-staff`. The password is `Eventora-demo-2026!` when using the example settings. Django hashes it when creating the account. Staff can open **Staff events** for attendee lists and check-in or use **Create an event** to open the staff event form. Staff may attach up to five optional event photos. Attendees can swipe through them in event details and on the registration screen. Local uploads are stored in the ignored media/ folder.
 
 ## React screens
 
-Sign in at /staff/login/, register for an event at /register/, or open the staff dashboard at /staff/. The React screens use Django sessions, CSRF-protected forms, and current database records. The dashboard searches the 12 most recent registrations. Use an event's Attendees link to search its full guest list.
+Sign in at /staff/login/, register for an event from its details page, or open the staff dashboard at /staff/. The React screens use Django sessions, CSRF-protected forms, and current database records. The dashboard searches the 12 most recent registrations. Use an event's Attendees link to search its full guest list.
 
 Run npm.cmd run dev to rebuild the React assets automatically while editing frontend/app.jsx or frontend/style.css.
 

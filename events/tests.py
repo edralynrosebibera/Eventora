@@ -1,12 +1,17 @@
-from io import StringIO
+from io import BytesIO, StringIO
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+
+from PIL import Image
 
 from .models import Event, Registration
 
@@ -112,9 +117,13 @@ class LevelOneTests(TestCase):
 
     def test_react_registration_uses_existing_ticket_flow(self):
         url = reverse("register")
-        self.assertContains(self.client.get(url), 'data-screen="register"')
+        self.assertRedirects(self.client.get(url), reverse("event-list"), fetch_redirect_response=False)
+        screen = self.client.get(url, {"event": self.event.pk})
+        self.assertContains(screen, 'data-screen="register"')
+        self.assertEqual(screen.context["props"]["event"]["id"], self.event.pk)
+        self.assertEqual(screen.context["props"]["detailsUrl"], reverse("event-detail", args=[self.event.pk]))
         response = self.client.post(url, {**self.details, "event": "99999"})
-        self.assertContains(response, "Choose an available event.")
+        self.assertContains(response, "Choose an available event from the feed.")
         response = self.client.post(url, {**self.details, "event": self.event.pk})
         self.assertRedirects(response, reverse("ticket"))
         response = self.client.post(url, {**self.details, "event": self.event.pk})
@@ -228,3 +237,66 @@ class LevelOneTests(TestCase):
         self.assertRedirects(self.client.post(login, {
             "username": demo.username, "password": password,
         }), dashboard)
+
+    def test_staff_create_event_form_requires_permission_and_valid_dates(self):
+        url = reverse("event-create")
+        dashboard = reverse("staff-events")
+        self.assertRedirects(self.client.get(url), reverse("staff-login") + "?next=" + url)
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.staff.user_permissions.add(Permission.objects.get(
+            content_type__app_label="events", codename="add_event",
+        ))
+        self.assertContains(self.client.get(dashboard), url)
+        self.assertContains(self.client.get(url), 'type="datetime-local"')
+        start = timezone.localtime() + timedelta(days=1)
+        details = {
+            "title": "Staff-created meetup", "venue": "Cebu IT Park", "description": "Tech talks",
+            "starts_at": start.strftime("%Y-%m-%dT%H:%M"), "capacity": 15, "status": "published",
+        }
+        response = self.client.post(url, {**details, "ends_at": details["starts_at"]})
+        self.assertContains(response, "End time must be after start time.")
+        self.assertFalse(Event.objects.filter(title=details["title"]).exists())
+        details["ends_at"] = (start + timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M")
+        self.assertRedirects(self.client.post(url, details), dashboard)
+        self.assertTrue(Event.objects.filter(title=details["title"], status="published").exists())
+
+    def test_staff_creates_event_with_optional_photos_and_enforces_limit(self):
+        self.staff.user_permissions.add(Permission.objects.get(
+            content_type__app_label="events", codename="add_event",
+        ))
+        self.client.force_login(self.staff)
+        create = reverse("event-create")
+        self.assertContains(self.client.get(create), "multiple")
+        start = timezone.localtime() + timedelta(days=1)
+        data = {
+            "title": "Meetup with photos", "description": "Meet local developers",
+            "venue": "Cebu IT Park", "starts_at": start.strftime("%Y-%m-%dT%H:%M"),
+            "ends_at": (start + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M"),
+            "capacity": 20, "status": "published",
+        }
+        buffer = BytesIO()
+        Image.new("RGB", (2, 2), "green").save(buffer, format="PNG")
+
+        def photos(count):
+            return [
+                SimpleUploadedFile(f"photo-{index}.png", buffer.getvalue(), content_type="image/png")
+                for index in range(count)
+            ]
+
+        with TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            response = self.client.post(create, {**data, "photos": photos(6)})
+            self.assertContains(response, "Attach up to five photos.")
+            self.assertFalse(Event.objects.filter(title=data["title"]).exists())
+            self.assertRedirects(self.client.post(create, {**data, "photos": photos(2)}), reverse("staff-events"))
+            event = Event.objects.get(title=data["title"])
+            images = list(event.photos.all())
+            self.assertEqual(len(images), 2)
+            for photo in images:
+                self.assertTrue(photo.image.storage.exists(photo.image.name))
+            urls = [photo.image.url for photo in images]
+            feed = self.client.get(reverse("event-list"))
+            post = next(post for post in feed.context["props"]["posts"] if post["id"] == event.pk)
+            self.assertEqual(post["photoUrls"], urls)
+            registration = self.client.get(reverse("register"), {"event": event.pk})
+            self.assertEqual(registration.context["props"]["event"]["photoUrls"], urls)
