@@ -1,0 +1,30 @@
+﻿{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Staff{% endblock %} | Eventora</title>
+  <link rel="stylesheet" href="{% static 'events/react/app.css' %}">
+</head>
+<body>
+<div class="dashboard">
+  <aside class="sidebar">
+    <a href="{% url 'staff-events' %}" class="brand"><span class="brand-icon" aria-hidden="true">✓</span><span>Eventora <small>EVENT OPERATIONS</small></span></a>
+    <nav aria-label="Staff workspace">
+      <a href="{% url 'staff-events' %}">Overview</a>
+      <a href="{% url 'staff-events' %}#events">Events</a>
+      {% if perms.events.add_event %}<a href="{% url 'event-create' %}">Create an event</a>{% endif %}
+    </nav>
+    <div class="profile">
+      <div>{{ user.get_full_name|default:user.username }}<small>Staff</small></div>
+      <form method="post" action="{% url 'staff-logout' %}">{% csrf_token %}<button class="button">Sign out</button></form>
+    </div>
+  </aside>
+  <div class="workspace">
+    <header class="dashboard-bar"><span>Cebu local time · Asia/Manila (UTC+8)</span><a href="{% url 'event-list' %}">Event feed</a></header>
+    <main class="staff-page">{% block content %}{% endblock %}</main>
+  </div>
+</div>
+</body>
+</html>

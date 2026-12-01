@@ -1,16 +1,31 @@
-﻿{% extends "events/base.html" %}
+﻿{% extends "events/staff_base.html" %}
 {% block title %}Check in{% endblock %}
 {% block content %}
-<a href="{% url 'staff-events' %}">Choose another event</a>
-<h1>Check in</h1>
-<h2>{{ event.title }}</h2>
-{% if result %}
-<div role="status" class="result narrow {{ tone }}">
-<strong>{{ result }}</strong>
-{% if attendee %}<div>{{ attendee }}</div>{% endif %}
-{% if first_check_in %}<div>{{ first_check_in|date:"M j, Y g:i:s A" }} Cebu time</div>{% endif %}
-</div>
-{% endif %}
-<form class="card narrow" method="post">{% csrf_token %}{{ form.as_p }}<button>Check in</button></form>
-<p><a href="{% url 'attendees' event.pk %}">View attendees</a></p>
+<header class="staff-heading">
+  <a href="{% url 'staff-events' %}#events">← All staff events</a>
+  <div class="spread">
+    <div><h1>Check in</h1><p>{{ event.title }}</p></div>
+    <a class="button outline" href="{% url 'attendees' event.pk %}">View attendees</a>
+  </div>
+</header>
+<section class="panel padded staff-narrow" aria-labelledby="check-in-heading">
+  <h2 id="check-in-heading">Ticket check-in</h2>
+  <p class="muted staff-hint">Type or paste a ticket code, or use a scanner that enters the code.</p>
+  {% if result %}
+    <div role="status" class="result narrow {{ tone }}">
+      <strong>{{ result }}</strong>
+      {% if attendee %}<div>{{ attendee }}</div>{% endif %}
+      {% if first_check_in %}<div>{{ first_check_in|date:"M j, Y g:i:s A" }} Cebu time</div>{% endif %}
+    </div>
+  {% endif %}
+  <form class="staff-form" method="post">
+    {% csrf_token %}
+    <div class="field">
+      {{ form.ticket_code.label_tag }}
+      {{ form.ticket_code }}
+      {{ form.ticket_code.errors }}
+    </div>
+    <div><button class="button">Check in</button></div>
+  </form>
+</section>
 {% endblock %}

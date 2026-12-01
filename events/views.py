@@ -1,4 +1,4 @@
-﻿import secrets
+import secrets
 from base64 import b64encode
 from io import BytesIO
 
@@ -6,7 +6,7 @@ import qrcode
 from qrcode.image.svg import SvgPathImage
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import login
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.views import LoginView
 from django.core.exceptions import ValidationError
@@ -19,14 +19,14 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from .forms import CheckInForm, LookupForm, RegistrationForm
-from .models import Event, EventPreference, Registration
+from .forms import CheckInForm, EventCreationForm, LookupForm, RegistrationForm
+from .models import Event, EventPhoto, EventPreference, Registration
 
 staff_required = staff_member_required(login_url="staff-login")
 
 
 def upcoming_events():
-    return Event.objects.filter(status="published", ends_at__gt=timezone.now()).annotate(
+    return Event.objects.filter(status="published", ends_at__gt=timezone.now()).prefetch_related("photos").annotate(
         registered=Count("registrations", distinct=True),
     )
 
@@ -145,6 +145,7 @@ class StaffLoginView(LoginView):
 def event_data(event):
     return {
         "id": event.pk, "title": event.title, "venue": event.venue, "description": event.description,
+        "photoUrls": [photo.image.url for photo in event.photos.all()],
         "startsAt": event.starts_at.isoformat(), "endsAt": event.ends_at.isoformat(),
         "capacity": event.capacity, "status": event.get_status_display(),
         "registered": event.registered, "spots": max(0, event.capacity - event.registered),
@@ -190,9 +191,12 @@ def event_detail(request, pk):
 
 
 def register(request):
-    events = list(upcoming_events())
-    selected_id = request.POST.get("event") if request.method == "POST" else request.GET.get("event")
-    selected = next((event for event in events if str(event.pk) == selected_id), None)
+    event_id = request.POST.get("event") if request.method == "POST" else request.GET.get("event")
+    if not event_id and request.method == "GET":
+        return redirect("event-list")
+    selected = None
+    if event_id and event_id.isascii() and event_id.isdecimal() and len(event_id) <= 18:
+        selected = upcoming_events().filter(pk=int(event_id)).first()
     form = RegistrationForm(request.POST if request.method == "POST" else None)
     errors = {}
     if request.method == "POST":
@@ -201,14 +205,14 @@ def register(request):
             if response:
                 return response
         if selected is None:
-            errors["event"] = ["Choose an available event."]
-    selected = selected or next((event for event in events if event.registered < event.capacity), None)
+            errors["event"] = ["Choose an available event from the feed."]
+    elif selected is None:
+        return redirect("event-list")
     return render(request, "events/react.html", {
         "title": "Attendee registration", "screen": "register",
         "props": {
-            "events": [event_data(event) for event in events],
-            "selectedId": selected.pk if selected else "",
-            "featured": event_data(events[0]) if events else None,
+            "event": event_data(selected) if selected else None,
+            "detailsUrl": reverse("event-detail", args=[selected.pk]) if selected else "",
             "values": {field: form[field].value() or "" for field in form.fields},
             "errors": {**dict(form.errors), **errors},
         },
@@ -263,7 +267,7 @@ def render_ticket(request, registration):
 
 @staff_required
 def staff_events(request):
-    events = Event.objects.annotate(
+    events = Event.objects.prefetch_related("photos").annotate(
         registered=Count("registrations", distinct=True),
         checked_in=Count("registrations", filter=Q(registrations__status=Registration.Status.CHECKED_IN)),
     )
@@ -291,9 +295,32 @@ def staff_events(request):
                 status=Registration.Status.CHECKED_IN, checked_in_at__isnull=False,
             ).order_by("-checked_in_at", "-pk")[:5]],
             "staffName": request.user.get_full_name() or request.user.get_username(),
-            "createUrl": reverse("admin:events_event_add") if request.user.has_perm("events.add_event") else "",
+            "createUrl": reverse("event-create") if request.user.has_perm("events.add_event") else "",
         },
     })
+
+
+@staff_required
+@permission_required("events.add_event", raise_exception=True)
+def event_create(request):
+    form = EventCreationForm(request.POST, request.FILES) if request.method == "POST" else EventCreationForm()
+    if form.is_valid():
+        saved_images = []
+        try:
+            with transaction.atomic():
+                event = form.save()
+                for image in form.cleaned_data["photos"]:
+                    photo = EventPhoto(event=event)
+                    extension = image.image.format.lower()
+                    photo.image.save(f"{secrets.token_hex(16)}.{extension}", image, save=False)
+                    saved_images.append(photo.image)
+                    photo.save()
+        except Exception:
+            for image in saved_images:
+                image.delete(save=False)
+            raise
+        return redirect("staff-events")
+    return render(request, "events/event_create.html", {"form": form})
 
 
 @staff_required
