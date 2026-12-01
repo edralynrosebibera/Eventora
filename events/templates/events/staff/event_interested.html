@@ -1,0 +1,22 @@
+﻿{% extends "events/staff/staff_base.html" %}
+{% block title %}Interested attendees{% endblock %}
+{% block content %}
+<header class="staff-heading">
+  <a href="{% url 'staff-events' %}#events">← All staff events</a>
+  <h1>Interested attendees</h1>
+  <p>{{ event.title }}</p>
+</header>
+<section class="panel padded staff-narrow" aria-labelledby="interest-list-title">
+  <div class="spread">
+    <h2 id="interest-list-title">People interested</h2>
+    <span class="tag green">{{ reactions|length }} interested</span>
+  </div>
+  <ul class="activity-list">
+    {% for reaction in reactions %}
+      <li>{{ reaction.attendee.get_full_name|default:reaction.attendee.username }}</li>
+    {% empty %}
+      <li class="muted">Nobody has marked this event as interested yet.</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

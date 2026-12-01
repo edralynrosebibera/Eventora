@@ -26,8 +26,12 @@ class Command(BaseCommand):
         if created:
             user.set_password(password)
             user.save()
+        if created or (user.is_staff and user.has_perm("events.change_event")):
+            permissions = ["delete_event"]
+            if created:
+                permissions += ["add_event", "view_event", "change_event"]
             user.user_permissions.add(*Permission.objects.filter(
-                content_type__app_label="events", codename__in=["add_event", "view_event", "change_event"],
+                content_type__app_label="events", codename__in=permissions,
             ))
 
         today = timezone.localdate()

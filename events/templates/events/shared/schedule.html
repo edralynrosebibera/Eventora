@@ -1,4 +1,4 @@
-﻿{% load tz %}
+{% load tz %}
 <p>{{ event.starts_at|date:"F j, Y" }}<br>
 {{ event.starts_at|date:"g:i A" }} &ndash; {% if event.starts_at|localtime|date:"Y-m-d" != event.ends_at|localtime|date:"Y-m-d" %}{{ event.ends_at|date:"F j, Y" }}, {% endif %}{{ event.ends_at|date:"g:i A" }} Cebu time<br>
 {{ event.venue }}</p>

@@ -4,37 +4,27 @@ from io import BytesIO
 
 import qrcode
 from qrcode.image.svg import SvgPathImage
-from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import login
-from django.contrib.auth.decorators import login_required, permission_required
-from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.views import LoginView
-from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
-from .forms import CheckInForm, EventCreationForm, LookupForm, RegistrationForm
-from .models import Event, EventPhoto, EventPreference, Registration
-
-staff_required = staff_member_required(login_url="staff-login")
-
-
-def upcoming_events():
-    return Event.objects.filter(status="published", ends_at__gt=timezone.now()).prefetch_related("photos").annotate(
-        registered=Count("registrations", distinct=True),
-    )
+from ..forms.attendee import LookupForm, RegistrationForm
+from ..models import Event, EventPreference, Registration
+from .shared import event_data, interest_count, published_events, upcoming_events
 
 
 @login_required(login_url="attendee-login")
 @never_cache
 def event_list(request):
-    events = list(upcoming_events().annotate(interested_count=Count("preferences", filter=Q(preferences__interested=True), distinct=True)))
+    events = list(upcoming_events().annotate(interested_count=interest_count()))
     preferences = {
         preference.event_id: preference
         for preference in request.user.event_preferences.filter(event__in=events)
@@ -61,10 +51,21 @@ def event_list(request):
         "status": registration.get_status_display(),
         "ticketUrl": reverse("my-ticket", args=[registration.pk]),
     } for registration in registrations]
-    return render(request, "events/react.html", {
+    return render(request, "events/shared/react.html", {
         "title": "Event feed", "screen": "feed",
-        "props": {"posts": posts, "myEvents": my_events, "attendeeName": request.user.get_username(), "isStaff": request.user.is_staff},
+        "props": {
+            "posts": posts, "myEvents": my_events, "attendeeName": request.user.get_username(),
+            "isStaff": request.user.is_staff, "interestCountsUrl": reverse("event-interest-counts"),
+        },
     })
+
+
+@login_required(login_url="attendee-login")
+@require_GET
+@never_cache
+def event_interest_counts(request):
+    counts = published_events().annotate(total=interest_count()).values_list("pk", "total")
+    return JsonResponse({"counts": dict(counts)})
 
 
 @login_required(login_url="attendee-login")
@@ -75,8 +76,8 @@ def event_preference(request, pk):
     if field not in {"bookmarked", "interested"} or value not in {"true", "false"}:
         return JsonResponse({"error": "Invalid preference."}, status=400)
 
-    event = get_object_or_404(upcoming_events(), pk=pk)
     with transaction.atomic():
+        event = get_object_or_404(published_events().select_for_update(), pk=pk)
         preference, _ = EventPreference.objects.get_or_create(attendee=request.user, event=event)
         setattr(preference, field, value == "true")
         preference.save(update_fields=[field])
@@ -88,7 +89,7 @@ def event_preference(request, pk):
 
 
 class AttendeeLoginView(LoginView):
-    template_name = "events/react.html"
+    template_name = "events/shared/react.html"
 
     def get_default_redirect_url(self):
         return reverse("event-list")
@@ -112,44 +113,10 @@ def attendee_signup(request):
     if form.is_valid():
         login(request, form.save())
         return redirect("event-list")
-    return render(request, "events/react.html", {
+    return render(request, "events/shared/react.html", {
         "title": "Create attendee account", "screen": "attendeeSignup",
         "props": {"username": form["username"].value() or "", "errors": dict(form.errors)},
     })
-
-
-
-class StaffAuthenticationForm(AuthenticationForm):
-    def confirm_login_allowed(self, user):
-        super().confirm_login_allowed(user)
-        if not user.is_staff:
-            raise ValidationError(self.error_messages["invalid_login"], code="invalid_login")
-
-
-class StaffLoginView(LoginView):
-    template_name = "events/react.html"
-    authentication_form = StaffAuthenticationForm
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        featured = upcoming_events().first()
-        context.update(title="Staff sign-in", screen="login", props={
-            "next": self.get_redirect_url(),
-            "username": context["form"]["username"].value() or "",
-            "errors": dict(context["form"].errors),
-            "featured": event_data(featured) if featured else None,
-        })
-        return context
-
-
-def event_data(event):
-    return {
-        "id": event.pk, "title": event.title, "venue": event.venue, "description": event.description,
-        "photoUrls": [photo.image.url for photo in event.photos.all()],
-        "startsAt": event.starts_at.isoformat(), "endsAt": event.ends_at.isoformat(),
-        "capacity": event.capacity, "status": event.get_status_display(),
-        "registered": event.registered, "spots": max(0, event.capacity - event.registered),
-    }
 
 
 def save_registration(request, event, form):
@@ -181,11 +148,11 @@ def event_detail(request, pk):
         if response:
             return response
     if request.method == "GET":
-        return render(request, "events/react.html", {
+        return render(request, "events/shared/react.html", {
             "title": event.title, "screen": "eventDetail",
             "props": {"event": event_data(event), "registerUrl": f'{reverse("register")}?event={event.pk}'},
         })
-    return render(request, "events/detail.html", {
+    return render(request, "events/attendee/detail.html", {
         "event": event, "form": form, "spots_left": max(0, event.capacity - event.registered),
     })
 
@@ -208,7 +175,7 @@ def register(request):
             errors["event"] = ["Choose an available event from the feed."]
     elif selected is None:
         return redirect("event-list")
-    return render(request, "events/react.html", {
+    return render(request, "events/shared/react.html", {
         "title": "Attendee registration", "screen": "register",
         "props": {
             "event": event_data(selected) if selected else None,
@@ -234,7 +201,7 @@ def ticket_lookup(request):
                 request.session["ticket_id"] = registration.pk
                 return redirect("ticket")
         form.add_error(None, "Ticket not found")
-    return render(request, "events/lookup.html", {"form": form})
+    return render(request, "events/attendee/lookup.html", {"form": form})
 
 
 @login_required(login_url="attendee-login")
@@ -257,103 +224,9 @@ def render_ticket(request, registration):
     qr = qrcode.make(registration.ticket_code, image_factory=SvgPathImage)
     output = BytesIO()
     qr.save(output)
-    response = render(request, "events/ticket.html", {
+    response = render(request, "events/attendee/ticket.html", {
         "registration": registration, "event": registration.event,
         "qr": b64encode(output.getvalue()).decode("ascii"),
     })
     response["Cache-Control"] = "private, no-store"
     return response
-
-
-@staff_required
-def staff_events(request):
-    events = Event.objects.prefetch_related("photos").annotate(
-        registered=Count("registrations", distinct=True),
-        checked_in=Count("registrations", filter=Q(registrations__status=Registration.Status.CHECKED_IN)),
-    )
-    recent = Registration.objects.select_related("event")
-
-    def registration_data(registration):
-        return {
-            "name": registration.full_name, "event": registration.event.title,
-            "code": registration.ticket_code, "registeredAt": registration.registered_at.isoformat(),
-            "status": registration.get_status_display(),
-            "checkedInAt": registration.checked_in_at.isoformat() if registration.checked_in_at else None,
-        }
-
-    return render(request, "events/react.html", {
-        "title": "Event operations dashboard", "screen": "dashboard",
-        "props": {
-            "events": [{
-                **event_data(event), "checkedIn": event.checked_in,
-                "doorToday": timezone.localdate(event.starts_at) == timezone.localdate(),
-                "checkInUrl": reverse("check-in", args=[event.pk]),
-                "attendeesUrl": reverse("attendees", args=[event.pk]),
-            } for event in events],
-            "recent": [registration_data(registration) for registration in recent.order_by("-registered_at", "-pk")[:12]],
-            "arrivals": [registration_data(registration) for registration in recent.filter(
-                status=Registration.Status.CHECKED_IN, checked_in_at__isnull=False,
-            ).order_by("-checked_in_at", "-pk")[:5]],
-            "staffName": request.user.get_full_name() or request.user.get_username(),
-            "createUrl": reverse("event-create") if request.user.has_perm("events.add_event") else "",
-        },
-    })
-
-
-@staff_required
-@permission_required("events.add_event", raise_exception=True)
-def event_create(request):
-    form = EventCreationForm(request.POST, request.FILES) if request.method == "POST" else EventCreationForm()
-    if form.is_valid():
-        saved_images = []
-        try:
-            with transaction.atomic():
-                event = form.save()
-                for image in form.cleaned_data["photos"]:
-                    photo = EventPhoto(event=event)
-                    extension = image.image.format.lower()
-                    photo.image.save(f"{secrets.token_hex(16)}.{extension}", image, save=False)
-                    saved_images.append(photo.image)
-                    photo.save()
-        except Exception:
-            for image in saved_images:
-                image.delete(save=False)
-            raise
-        return redirect("staff-events")
-    return render(request, "events/event_create.html", {"form": form})
-
-
-@staff_required
-def attendees(request, pk):
-    event = get_object_or_404(Event, pk=pk)
-    registrations = event.registrations.all()
-    term = request.GET.get("q", "").strip()
-    return render(request, "events/attendees.html", {
-        "event": event, "registered": registrations.count(), "q": term,
-        "checked_in": registrations.filter(status=Registration.Status.CHECKED_IN).count(),
-        "registrations": registrations.filter(Q(full_name__icontains=term) | Q(ticket_code__icontains=term)),
-    })
-
-
-@staff_required
-def check_in(request, pk):
-    event = get_object_or_404(Event, pk=pk)
-    form = CheckInForm(request.POST if request.method == "POST" else None)
-    context = {"event": event, "form": form}
-    if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            registration = event.registrations.select_for_update().filter(ticket_code=form.cleaned_data["ticket_code"]).first()
-            if registration is None:
-                context.update(result="Invalid ticket", tone="error")
-            elif registration.status == Registration.Status.CHECKED_IN:
-                context.update(result="Already checked in", tone="warning", first_check_in=registration.checked_in_at)
-            elif timezone.localdate(event.starts_at) != timezone.localdate():
-                context.update(result="Check-in is only available on the event day.", tone="error")
-            else:
-                registration.status = Registration.Status.CHECKED_IN
-                registration.checked_in_at = timezone.now()
-                registration.checked_in_by = request.user
-                registration.save(update_fields=["status", "checked_in_at", "checked_in_by"])
-                context.update(result="Checked in", tone="success", attendee=registration.full_name)
-        context["form"] = CheckInForm()
-    return render(request, "events/check_in.html", context)

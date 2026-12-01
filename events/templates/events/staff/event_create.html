@@ -1,0 +1,58 @@
+﻿{% extends "events/staff/staff_base.html" %}
+{% load static %}
+{% block title %}{% if event %}Edit event{% else %}Create an event{% endif %}{% endblock %}
+{% block content %}
+<header class="staff-heading">
+  <a href="{% url 'staff-events' %}#events">← All staff events</a>
+  <h1>{% if event %}Edit event{% else %}Create an event{% endif %}</h1>
+  <p>Set the schedule, venue, and capacity for your event.</p>
+</header>
+<form class="panel padded staff-form staff-narrow" method="post" enctype="multipart/form-data" novalidate>
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <div class="staff-form-grid">
+    {% for field in form %}
+      {% if field.name != 'photos' and field.name != 'remove_photos' %}
+        <div class="field{% if field.name == 'title' or field.name == 'description' or field.name == 'venue' %} staff-field-wide{% endif %}">
+          {{ field.label_tag }}
+          {{ field }}
+          {{ field.errors }}
+          {% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}
+          {% if field.name == 'status' %}<small>Published events appear in the attendee feed.</small>{% endif %}
+        </div>
+      {% endif %}
+    {% endfor %}
+    <fieldset class="field staff-field-wide photo-manager" data-photo-manager>
+      <legend>Event photos (optional)</legend>
+      <p id="photos-help" class="muted">{{ form.photos.help_text }}</p>
+      {{ form.photos.errors }}
+      {{ form.remove_photos.errors }}
+      {% if event %}<p class="muted">Photo changes take effect when you save the event.</p>{% endif %}
+      <div class="photo-grid" data-photo-grid>
+        {% for photo in form.existing_photos %}
+          {% with photo_id=photo.pk|stringformat:"s" %}
+          <label class="photo-item saved-photo">
+            <img src="{{ photo.image.url }}" alt="Current photo {{ forloop.counter }}">
+            <span><input type="checkbox" name="remove_photos" value="{{ photo_id }}" data-remove-photo{% if photo_id in form.remove_photos.value %} checked{% endif %}> Remove photo {{ forloop.counter }}</span>
+          </label>
+          {% endwith %}
+        {% endfor %}
+      </div>
+      <div class="actions" data-photo-controls hidden>
+        <button class="button outline" type="button" data-add-photo>+ Add photo</button>
+        <span class="muted" data-photo-status role="status"></span>
+      </div>
+      <template data-photo-template>
+        <div class="photo-item" data-new-photo>
+          <img data-preview alt="" hidden>
+          <input type="file" name="photos" accept="image/jpeg,image/png,image/webp,image/gif" aria-label="Choose event photo" aria-describedby="photos-help">
+          <button class="button outline" type="button" data-remove-new>Remove photo</button>
+        </div>
+      </template>
+      <noscript>{{ form.photos }}</noscript>
+    </fieldset>
+  </div>
+  <div class="actions"><button class="button">{% if event %}Save changes{% else %}Create event{% endif %}</button><a class="button outline" href="{% url 'staff-events' %}">Cancel</a></div>
+</form>
+<script src="{% static 'events/staff/event-photos.js' %}" defer></script>
+{% endblock %}

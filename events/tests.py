@@ -300,3 +300,112 @@ class LevelOneTests(TestCase):
             self.assertEqual(post["photoUrls"], urls)
             registration = self.client.get(reverse("register"), {"event": event.pk})
             self.assertEqual(registration.context["props"]["event"]["photoUrls"], urls)
+
+    def test_staff_can_replace_saved_photos_up_to_the_total_limit(self):
+        self.staff.user_permissions.add(Permission.objects.get(
+            content_type__app_label="events", codename="change_event",
+        ))
+        self.client.force_login(self.staff)
+        edit = reverse("event-edit", args=[self.event.pk])
+        dashboard = reverse("staff-events")
+        event = self.event
+        data = {
+            "title": "Updated meetup", "description": event.description, "venue": event.venue,
+            "starts_at": timezone.localtime(event.starts_at).strftime("%Y-%m-%dT%H:%M"),
+            "ends_at": timezone.localtime(event.ends_at).strftime("%Y-%m-%dT%H:%M"),
+            "capacity": event.capacity, "status": event.status,
+        }
+        buffer = BytesIO()
+        Image.new("RGB", (2, 2), "green").save(buffer, format="PNG")
+
+        def photo():
+            return SimpleUploadedFile("event.png", buffer.getvalue(), content_type="image/png")
+
+        with TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            self.assertRedirects(self.client.post(edit, {**data, "photos": [photo() for _ in range(5)]}), dashboard)
+            original = event.photos.first()
+            page = self.client.get(edit)
+            self.assertContains(page, "Add photo")
+            self.assertContains(page, 'name="remove_photos"')
+            response = self.client.post(edit, {**data, "photos": [photo()]})
+            self.assertContains(response, "Keep a maximum of five photos per event.")
+            self.assertEqual(event.photos.count(), 5)
+            with self.captureOnCommitCallbacks(execute=True):
+                self.assertRedirects(self.client.post(edit, {
+                    **data, "photos": [photo()], "remove_photos": [original.pk],
+                }), dashboard)
+            self.assertEqual(event.photos.count(), 5)
+            self.assertFalse(event.photos.filter(pk=original.pk).exists())
+            self.assertFalse(original.image.storage.exists(original.image.name))
+
+    def test_staff_event_visibility_and_delete_are_permission_protected(self):
+        edit = reverse("event-edit", args=[self.event.pk])
+        visibility = reverse("event-visibility", args=[self.event.pk])
+        delete = reverse("event-delete", args=[self.event.pk])
+        dashboard = reverse("staff-events")
+        attendee = get_user_model().objects.create_user(username="event-guest")
+        self.client.force_login(attendee)
+        for url in (edit, visibility, delete):
+            self.assertRedirects(self.client.post(url), reverse("staff-login") + "?next=" + url)
+        self.client.force_login(self.staff)
+        for url in (edit, visibility, delete):
+            self.assertEqual(self.client.post(url).status_code, 403)
+
+        self.staff.user_permissions.add(*Permission.objects.filter(
+            content_type__app_label="events", codename__in=["change_event", "delete_event"],
+        ))
+        response = self.client.get(dashboard)
+        for url in (edit, visibility, delete):
+            self.assertContains(response, url)
+        self.assertEqual(self.client.get(visibility).status_code, 405)
+        self.assertRedirects(self.client.post(visibility, {"status": "draft"}), dashboard)
+        self.assertNotContains(self.client.get(reverse("event-list")), self.event.title)
+        self.assertRedirects(self.client.post(visibility, {"status": "published"}), dashboard)
+        self.assertContains(self.client.get(reverse("event-list")), self.event.title)
+
+        self.register()
+        self.assertContains(self.client.get(delete), "permanently removes")
+        self.assertTrue(Event.objects.filter(pk=self.event.pk).exists())
+        self.assertRedirects(self.client.post(delete), dashboard)
+        self.assertFalse(Event.objects.filter(pk=self.event.pk).exists())
+        self.assertFalse(Registration.objects.filter(event_id=self.event.pk).exists())
+
+    def test_interested_counts_are_shared_but_reaction_identities_are_staff_only(self):
+        users = get_user_model().objects
+        first = users.create_user(username="first-reactor")
+        second = users.create_user(username="second-reactor")
+        first_browser, second_browser = Client(), Client()
+        first_browser.force_login(first)
+        second_browser.force_login(second)
+        event_id = str(self.event.pk)
+        source = reverse("event-interest-counts")
+        details = reverse("event-interested", args=[self.event.pk])
+        react = reverse("event-preference", args=[self.event.pk])
+
+        self.assertEqual(first_browser.get(source).json()["counts"][event_id], 0)
+        self.assertEqual(first_browser.post(react, {"field": "interested", "value": "true"}).json()["interestedCount"], 1)
+        self.assertEqual(second_browser.get(source).json()["counts"][event_id], 1)
+        self.assertEqual(second_browser.post(react, {"field": "interested", "value": "true"}).json()["interestedCount"], 2)
+        self.assertEqual(second_browser.post(react, {"field": "interested", "value": "true"}).json()["interestedCount"], 2)
+        count_response = first_browser.get(source)
+        self.assertEqual(count_response.json()["counts"][event_id], 2)
+        self.assertNotContains(count_response, second.username)
+        self.assertIn("no-store", count_response.headers["Cache-Control"])
+        feed = first_browser.get(reverse("event-list"))
+        self.assertEqual(next(post for post in feed.context["props"]["posts"] if post["id"] == self.event.pk)["interestedCount"], 2)
+        self.assertNotContains(feed, second.username)
+        self.assertRedirects(first_browser.get(details), reverse("staff-login") + "?next=" + details)
+        self.assertRedirects(self.client.get(source), reverse("attendee-login") + "?next=" + source)
+
+        self.register()
+        self.client.force_login(self.staff)
+        dashboard = self.client.get(reverse("staff-events"))
+        event = next(item for item in dashboard.context["props"]["events"] if item["id"] == self.event.pk)
+        self.assertEqual((event["registered"], event["interestedCount"]), (1, 2))
+        self.assertEqual(event["interestedUrl"], details)
+        response = self.client.get(details)
+        self.assertContains(response, first.username)
+        self.assertContains(response, second.username)
+        first_browser.post(react, {"field": "interested", "value": "false"})
+        self.assertEqual(second_browser.get(source).json()["counts"][event_id], 1)
+        self.assertNotContains(self.client.get(details), first.username)
