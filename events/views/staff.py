@@ -1,0 +1,206 @@
+import secrets
+from functools import partial
+
+from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth.decorators import permission_required
+from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.views import LoginView
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import Count, Q
+from django.http import HttpResponseBadRequest
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_POST
+
+from ..forms.staff import CheckInForm, EventForm
+from ..models import Event, EventPhoto, Registration
+from .shared import event_data, interest_count, upcoming_events
+
+staff_required = staff_member_required(login_url="staff-login")
+
+
+class StaffAuthenticationForm(AuthenticationForm):
+    def confirm_login_allowed(self, user):
+        super().confirm_login_allowed(user)
+        if not user.is_staff:
+            raise ValidationError(self.error_messages["invalid_login"], code="invalid_login")
+
+
+class StaffLoginView(LoginView):
+    template_name = "events/shared/react.html"
+    authentication_form = StaffAuthenticationForm
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        featured = upcoming_events().first()
+        context.update(title="Staff sign-in", screen="login", props={
+            "next": self.get_redirect_url(),
+            "username": context["form"]["username"].value() or "",
+            "errors": dict(context["form"].errors),
+            "featured": event_data(featured) if featured else None,
+        })
+        return context
+
+
+@staff_required
+def staff_events(request):
+    events = Event.objects.prefetch_related("photos").annotate(
+        registered=Count("registrations", distinct=True),
+        checked_in=Count("registrations", filter=Q(registrations__status=Registration.Status.CHECKED_IN), distinct=True),
+        interested_count=interest_count(),
+    )
+    recent = Registration.objects.select_related("event")
+    can_edit = request.user.has_perm("events.change_event")
+    can_delete = request.user.has_perm("events.delete_event")
+
+    def registration_data(registration):
+        return {
+            "name": registration.full_name, "event": registration.event.title,
+            "code": registration.ticket_code, "registeredAt": registration.registered_at.isoformat(),
+            "status": registration.get_status_display(),
+            "checkedInAt": registration.checked_in_at.isoformat() if registration.checked_in_at else None,
+        }
+
+    return render(request, "events/shared/react.html", {
+        "title": "Event operations dashboard", "screen": "dashboard",
+        "props": {
+            "events": [{
+                **event_data(event), "checkedIn": event.checked_in,
+                "doorToday": timezone.localdate(event.starts_at) == timezone.localdate(),
+                "checkInUrl": reverse("check-in", args=[event.pk]),
+                "attendeesUrl": reverse("attendees", args=[event.pk]),
+                "interestedUrl": reverse("event-interested", args=[event.pk]),
+                "interestedCount": event.interested_count,
+                "editUrl": reverse("event-edit", args=[event.pk]) if can_edit else "",
+                "hideUrl": reverse("event-visibility", args=[event.pk]) if can_edit else "",
+                "visibility": event.status,
+                "deleteUrl": reverse("event-delete", args=[event.pk]) if can_delete else "",
+            } for event in events],
+            "recent": [registration_data(registration) for registration in recent.order_by("-registered_at", "-pk")[:12]],
+            "arrivals": [registration_data(registration) for registration in recent.filter(
+                status=Registration.Status.CHECKED_IN, checked_in_at__isnull=False,
+            ).order_by("-checked_in_at", "-pk")[:5]],
+            "staffName": request.user.get_full_name() or request.user.get_username(),
+            "createUrl": reverse("event-create") if request.user.has_perm("events.add_event") else "",
+        },
+    })
+
+
+def delete_photo_after_commit(photo):
+    image = photo.image
+    transaction.on_commit(partial(image.storage.delete, image.name), robust=True)
+
+
+def save_event_form(request, pk=None):
+    if request.method != "POST":
+        event = get_object_or_404(Event, pk=pk) if pk is not None else None
+        return render(request, "events/staff/event_create.html", {"form": EventForm(instance=event), "event": event})
+
+    saved_images = []
+    try:
+        with transaction.atomic():
+            event = get_object_or_404(Event.objects.select_for_update(), pk=pk) if pk is not None else None
+            form = EventForm(request.POST, request.FILES, instance=event)
+            if form.is_valid():
+                event = form.save()
+                for photo in form.cleaned_data["remove_photos"]:
+                    delete_photo_after_commit(photo)
+                    photo.delete()
+                for image in form.cleaned_data["photos"]:
+                    photo = EventPhoto(event=event)
+                    extension = image.image.format.lower()
+                    photo.image.save(f"{secrets.token_hex(16)}.{extension}", image, save=False)
+                    saved_images.append(photo.image)
+                    photo.save()
+                return redirect("staff-events")
+    except Exception:
+        for image in saved_images:
+            image.delete(save=False)
+        raise
+    return render(request, "events/staff/event_create.html", {"form": form, "event": event})
+
+
+@staff_required
+@permission_required("events.add_event", raise_exception=True)
+def event_create(request):
+    return save_event_form(request)
+
+
+@staff_required
+@permission_required("events.change_event", raise_exception=True)
+def event_edit(request, pk):
+    return save_event_form(request, pk)
+
+
+@staff_required
+@permission_required("events.change_event", raise_exception=True)
+@require_POST
+def event_visibility(request, pk):
+    status = request.POST.get("status")
+    if status not in {"draft", "published"}:
+        return HttpResponseBadRequest("Invalid event status.")
+    event = get_object_or_404(Event, pk=pk)
+    Event.objects.filter(pk=event.pk, status__in=("draft", "published")).update(status=status)
+    return redirect("staff-events")
+
+
+@staff_required
+@permission_required("events.delete_event", raise_exception=True)
+def event_delete(request, pk):
+    if request.method == "POST":
+        with transaction.atomic():
+            event = get_object_or_404(Event.objects.select_for_update(), pk=pk)
+            for photo in event.photos.all():
+                delete_photo_after_commit(photo)
+            event.delete()
+        return redirect("staff-events")
+    event = get_object_or_404(Event, pk=pk)
+    return render(request, "events/staff/event_delete.html", {"event": event})
+
+
+@staff_required
+@require_GET
+@never_cache
+def event_interested(request, pk):
+    event = get_object_or_404(Event, pk=pk)
+    reactions = event.preferences.filter(interested=True).select_related("attendee").order_by("attendee__username")
+    return render(request, "events/staff/event_interested.html", {"event": event, "reactions": reactions})
+
+
+@staff_required
+def attendees(request, pk):
+    event = get_object_or_404(Event, pk=pk)
+    registrations = event.registrations.all()
+    term = request.GET.get("q", "").strip()
+    return render(request, "events/staff/attendees.html", {
+        "event": event, "registered": registrations.count(), "q": term,
+        "checked_in": registrations.filter(status=Registration.Status.CHECKED_IN).count(),
+        "registrations": registrations.filter(Q(full_name__icontains=term) | Q(ticket_code__icontains=term)),
+    })
+
+
+@staff_required
+def check_in(request, pk):
+    event = get_object_or_404(Event, pk=pk)
+    form = CheckInForm(request.POST if request.method == "POST" else None)
+    context = {"event": event, "form": form}
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            registration = event.registrations.select_for_update().filter(ticket_code=form.cleaned_data["ticket_code"]).first()
+            if registration is None:
+                context.update(result="Invalid ticket", tone="error")
+            elif registration.status == Registration.Status.CHECKED_IN:
+                context.update(result="Already checked in", tone="warning", first_check_in=registration.checked_in_at)
+            elif timezone.localdate(event.starts_at) != timezone.localdate():
+                context.update(result="Check-in is only available on the event day.", tone="error")
+            else:
+                registration.status = Registration.Status.CHECKED_IN
+                registration.checked_in_at = timezone.now()
+                registration.checked_in_by = request.user
+                registration.save(update_fields=["status", "checked_in_at", "checked_in_by"])
+                context.update(result="Checked in", tone="success", attendee=registration.full_name)
+        context["form"] = CheckInForm()
+    return render(request, "events/staff/check_in.html", context)

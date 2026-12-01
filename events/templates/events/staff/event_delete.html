@@ -1,0 +1,19 @@
+﻿{% extends "events/staff/staff_base.html" %}
+{% block title %}Delete event{% endblock %}
+{% block content %}
+<header class="staff-heading">
+  <a href="{% url 'staff-events' %}#events">← All staff events</a>
+  <h1>Delete event</h1>
+</header>
+<section class="panel padded staff-narrow" aria-labelledby="delete-event-title">
+  <h2 id="delete-event-title">{{ event.title }}</h2>
+  <p class="staff-hint">Deleting this event permanently removes its photos and registrations, including any QR tickets already issued.</p>
+  <form class="staff-form" method="post">
+    {% csrf_token %}
+    <div class="actions">
+      <button class="button staff-danger">Delete event</button>
+      <a class="button outline" href="{% url 'staff-events' %}#events">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

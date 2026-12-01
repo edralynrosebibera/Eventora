@@ -1,4 +1,4 @@
-﻿{% extends "events/base.html" %}
+{% extends "events/shared/base.html" %}
 {% block title %}Staff events{% endblock %}
 {% block content %}
 <h1>Staff events</h1>
@@ -7,7 +7,7 @@
 {% for event in events %}
 <article class="card">
 <h2>{{ event.title }}</h2>
-{% include "events/schedule.html" %}
+{% include "events/shared/schedule.html" %}
 <div class="actions"><a class="button" href="{% url 'check-in' event.pk %}">Check in</a><a href="{% url 'attendees' event.pk %}">Attendees</a></div>
 </article>
 {% empty %}<p>No events yet.</p>{% endfor %}

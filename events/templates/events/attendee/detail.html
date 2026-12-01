@@ -1,9 +1,9 @@
-﻿{% extends "events/base.html" %}
+{% extends "events/shared/base.html" %}
 {% block title %}{{ event.title }}{% endblock %}
 {% block content %}
 <a href="{% url 'event-list' %}">All events</a>
 <h1>{{ event.title }}</h1>
-{% include "events/schedule.html" %}
+{% include "events/shared/schedule.html" %}
 {{ event.description|linebreaks }}
 <section class="card narrow">
 <h2>Register</h2>

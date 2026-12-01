@@ -1,28 +1,6 @@
 from django import forms
-from django.core.validators import RegexValidator
 
-from .models import Event
-
-
-class RegistrationForm(forms.Form):
-    full_name = forms.CharField(max_length=150, label="Full name")
-    email = forms.EmailField(max_length=254)
-    mobile = forms.CharField(
-        label="Mobile number",
-        validators=[RegexValidator(r"\A09[0-9]{9}\Z", "Enter an 11-digit mobile number starting with 09.")],
-        widget=forms.TextInput(attrs={"inputmode": "tel", "placeholder": "09171234567"}),
-    )
-
-    def clean_email(self):
-        return self.cleaned_data["email"].lower()
-
-
-class LookupForm(forms.Form):
-    ticket_code = forms.CharField(max_length=40)
-    email = forms.EmailField(max_length=254)
-
-    def clean_ticket_code(self):
-        return self.cleaned_data["ticket_code"].upper()
+from ..models import Event, EventPhoto
 
 
 class CheckInForm(forms.Form):
@@ -55,12 +33,34 @@ class EventPhotosField(forms.ImageField):
         return photos
 
 
-class EventCreationForm(forms.ModelForm):
+class EventForm(forms.ModelForm):
     photos = EventPhotosField(
         required=False, label="Event photos (optional)",
         help_text="Attach up to five JPEG, PNG, WebP, or GIF photos, 5 MB each.",
         widget=MultiplePhotoInput(attrs={"accept": "image/jpeg,image/png,image/webp,image/gif"}),
     )
+
+    remove_photos = forms.ModelMultipleChoiceField(queryset=EventPhoto.objects.none(), required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.existing_photos = []
+        if self.instance.pk:
+            photos = self.instance.photos.all()
+            self.fields["remove_photos"].queryset = photos
+            self.existing_photos = list(photos)
+
+    def clean(self):
+        data = super().clean()
+        removed = data.get("remove_photos")
+        added = data.get("photos", [])
+        kept = len(self.existing_photos) - (len(removed) if removed is not None else 0)
+        if kept + len(added) > 5:
+            self.add_error("photos", "Keep a maximum of five photos per event.")
+        capacity = data.get("capacity")
+        if self.instance.pk and capacity is not None and capacity < self.instance.registrations.count():
+            self.add_error("capacity", "Capacity cannot be lower than the number already registered.")
+        return data
 
     class Meta:
         model = Event
