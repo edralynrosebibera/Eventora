@@ -1,0 +1,16 @@
+{
+  "name": "eventora",
+  "private": true,
+  "scripts": {
+    "build": "esbuild frontend/app.jsx --bundle --minify --outdir=events/static/events/react",
+    "dev": "npm run build -- --watch"
+  },
+  "dependencies": {
+    "lucide-react": "^1.85.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

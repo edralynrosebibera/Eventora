@@ -1,0 +1,65 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #17312f;
+  background: #f1f6f3;
+  line-height: 1.55;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { background: #123c36; color: white; }
+.wrap { width: min(100% - 2rem, 72rem); margin-inline: auto; }
+nav, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem 1.25rem; }
+nav { padding-block: .85rem; }
+nav a { color: inherit; }
+nav form { margin: 0; }
+.brand { font-size: 1.35rem; font-weight: 800; text-decoration: none; margin-right: auto; }
+main { padding-block: 2rem 4rem; }
+h1, h2 { line-height: 1.15; }
+h1 { font-size: clamp(2rem, 6vw, 3.5rem); margin: .4em 0 .55em; }
+h2 { margin-top: 0; }
+a { color: #075b4d; text-underline-offset: .18em; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1rem; }
+.card { background: #fff; border: 1px solid #d4e4da; border-radius: 1rem; padding: clamp(1rem, 4vw, 1.75rem); }
+.narrow { max-width: 35rem; }
+label { font-weight: 600; }
+form p label { display: block; }
+input:not([type=hidden]) { width: 100%; max-width: 27rem; min-height: 2.75rem; border: 1px solid #748983; border-radius: .4rem; padding: .5rem .65rem; font: inherit; }
+.actions input { width: auto; max-width: 100%; }
+button, .button { display: inline-block; border: 0; border-radius: .45rem; padding: .6rem 1rem; background: #086356; color: white; font: inherit; font-weight: 650; cursor: pointer; text-decoration: none; }
+button:disabled { background: #dce4e0; color: #3b5049; cursor: default; }
+.quiet { padding: 0; background: none; text-decoration: underline; }
+:focus-visible { outline: 3px solid #a86c16; outline-offset: 3px; }
+.errorlist { color: #8b231e; margin-bottom: 0; padding-left: 1.25rem; }
+.result { padding: .8rem 1rem; border-radius: .5rem; margin-bottom: 1rem; }
+.error { background: #fae2df; color: #861f18; }
+.warning { background: #fff1bd; color: #654800; }
+.success { background: #d6f3e1; color: #135b34; }
+.qr { display: block; max-width: 100%; height: auto; }
+code { overflow-wrap: anywhere; }
+.table { margin-top: 1rem; overflow-x: auto; background: #fff; border-radius: .5rem; }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: .75rem; border-bottom: 1px solid #d4e4da; text-align: left; }
+
+/* Keep button feedback consistent for links styled as buttons and form controls. */
+:where(button, .button, input[type="submit"], input[type="button"], [role="button"]) {
+  transition: transform 150ms ease, filter 150ms ease, background-color 150ms ease,
+    border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+@media (hover: hover) {
+  :where(button, .button, input[type="submit"], input[type="button"], [role="button"]):not(:disabled):not([aria-disabled="true"]):hover {
+    transform: translateY(-2px);
+    filter: brightness(.95);
+  }
+}
+:where(button, .button, input[type="submit"], input[type="button"], [role="button"]):not(:disabled):not([aria-disabled="true"]):active {
+  transform: scale(.96);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(button, .button, input[type="submit"], input[type="button"], [role="button"]) {
+    transition: none;
+  }
+  :where(button, .button, input[type="submit"], input[type="button"], [role="button"]):not(:disabled):not([aria-disabled="true"]):is(:hover, :active) {
+    transform: none;
+  }
+}

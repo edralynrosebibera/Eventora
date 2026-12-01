@@ -1,0 +1,20 @@
+﻿{% extends "events/base.html" %}
+{% block title %}Attendees{% endblock %}
+{% block content %}
+<a href="{% url 'staff-events' %}">Staff events</a>
+<h1>Attendees</h1>
+<h2>{{ event.title }}</h2>
+<p><strong>{{ registered }} / {{ event.capacity }}</strong> registered<br><strong>{{ checked_in }} / {{ registered }}</strong> checked in</p>
+<form method="get" class="actions"><label for="search">Name or ticket code</label><input id="search" name="q" value="{{ q }}"><button>Search</button></form>
+<div class="table" tabindex="0" role="region" aria-label="Attendees table">
+<table>
+<thead><tr><th>Name</th><th>Email</th><th>Mobile</th><th>Ticket code</th><th>Registered at (Cebu)</th><th>Status</th></tr></thead>
+<tbody>
+{% for registration in registrations %}
+<tr><td>{{ registration.full_name }}</td><td>{{ registration.email }}</td><td>{{ registration.mobile }}</td><td><code>{{ registration.ticket_code }}</code></td><td>{{ registration.registered_at|date:"M j, Y g:i A" }}</td><td>{{ registration.get_status_display }}</td></tr>
+{% empty %}<tr><td colspan="6">No matching registrations.</td></tr>{% endfor %}
+</tbody>
+</table>
+</div>
+<p><a href="{% url 'check-in' event.pk %}">Check in an attendee</a></p>
+{% endblock %}

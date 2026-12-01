@@ -1,0 +1,14 @@
+﻿{% extends "events/base.html" %}
+{% block content %}
+<h1>Upcoming events</h1>
+<div class="grid">
+{% for event in events %}
+<article class="card">
+<h2><a href="{% url 'event-detail' event.pk %}">{{ event.title }}</a></h2>
+{% include "events/schedule.html" %}
+<p>{% if event.spots_left %}{{ event.spots_left }} of {{ event.capacity }} spots left{% else %}<strong>Full</strong>{% endif %}</p>
+<a class="button" href="{% url 'event-detail' event.pk %}">View event</a>
+</article>
+{% empty %}<p>No upcoming events.</p>{% endfor %}
+</div>
+{% endblock %}

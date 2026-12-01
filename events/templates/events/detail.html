@@ -1,0 +1,17 @@
+﻿{% extends "events/base.html" %}
+{% block title %}{{ event.title }}{% endblock %}
+{% block content %}
+<a href="{% url 'event-list' %}">All events</a>
+<h1>{{ event.title }}</h1>
+{% include "events/schedule.html" %}
+{{ event.description|linebreaks }}
+<section class="card narrow">
+<h2>Register</h2>
+{% if spots_left %}
+<p>{{ spots_left }} of {{ event.capacity }} spots left</p>
+<form method="post" novalidate>{% csrf_token %}{{ form.as_p }}<button>Register</button></form>
+{% else %}
+<p><strong>Full</strong></p><button disabled>Register</button>
+{% endif %}
+</section>
+{% endblock %}

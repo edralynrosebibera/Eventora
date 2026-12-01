@@ -1,0 +1,16 @@
+﻿{% extends "events/base.html" %}
+{% block title %}Check in{% endblock %}
+{% block content %}
+<a href="{% url 'staff-events' %}">Choose another event</a>
+<h1>Check in</h1>
+<h2>{{ event.title }}</h2>
+{% if result %}
+<div role="status" class="result narrow {{ tone }}">
+<strong>{{ result }}</strong>
+{% if attendee %}<div>{{ attendee }}</div>{% endif %}
+{% if first_check_in %}<div>{{ first_check_in|date:"M j, Y g:i:s A" }} Cebu time</div>{% endif %}
+</div>
+{% endif %}
+<form class="card narrow" method="post">{% csrf_token %}{{ form.as_p }}<button>Check in</button></form>
+<p><a href="{% url 'attendees' event.pk %}">View attendees</a></p>
+{% endblock %}
