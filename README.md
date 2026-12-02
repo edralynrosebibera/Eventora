@@ -66,7 +66,7 @@ Run `npm.cmd run dev` in a second terminal while editing React or CSS. Django us
 | Seeded event | Venue | Capacity and initial state |
 | --- | --- | --- |
 | Cebu Dev Meetup 2026 | Ayala Center Cebu, Function Room 2 | 30 seats, open for registration |
-| Cebu Web Workshop | Cebu IT Park | 2 seats, both filled so reviewers can immediately try the waitlist |
+| Cebu Esports Festival 2026 | SM Seaside City Cebu | 2 seats, both filled so reviewers can immediately try the waitlist |
 
 The seed command creates these events on the current Cebu date and keeps existing demo events, accounts, and tickets when rerun. For a fresh walkthrough on a later date, use a new SQLite file by setting `EVENTORA_DB_PATH` in `.env`, then migrate and seed again. An Organizer can also update event dates from **Edit**. Use an event whose start date is today in Cebu when testing check-in.
 
