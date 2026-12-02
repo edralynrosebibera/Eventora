@@ -132,3 +132,6 @@ button, input, select { font: inherit; }
 .field .password-control input { padding-inline-end: 3rem; }
 .password-toggle { position: absolute; right: .25rem; top: 0; bottom: 0; width: 2.5rem; display: grid; place-items: center; border: 0; border-radius: .4rem; background: transparent; color: var(--muted); cursor: pointer; }
 .password-toggle:hover { color: var(--primary); }
+
+.form-feedback { padding: .7rem .9rem; margin-bottom: .6rem; color: var(--primary); background: var(--soft); border-radius: .45rem; }
+.form-feedback-error { color: #9b2524; background: #fce8e6; }

@@ -10,7 +10,10 @@
 </header>
 {% include "events/staff/event_picker.html" with page="check-in" %}
 <section class="panel padded staff-narrow check-in-card" aria-labelledby="ticket-entry-title">
-  <h2 id="ticket-entry-title">Enter a ticket code</h2>
+  <div class="spread">
+    <h2 id="ticket-entry-title">Enter a ticket code</h2>
+    <span class="tag green">{{ checked_in }} / {{ registered }} checked in</span>
+  </div>
   <p class="muted staff-hint" id="{{ form.ticket_code.auto_id }}_helptext">{{ form.ticket_code.help_text }}</p>
   <form class="staff-form check-in-form" method="post" novalidate>
     {% csrf_token %}

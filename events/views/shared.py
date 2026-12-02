@@ -1,7 +1,7 @@
 from django.db.models import Count, Q
 from django.utils import timezone
 
-from ..models import Event
+from ..models import Event, Registration
 
 
 def published_events():
@@ -14,7 +14,7 @@ def interest_count():
 
 def upcoming_events():
     return published_events().prefetch_related("photos").annotate(
-        registered=Count("registrations", distinct=True),
+        registered=Count("registrations", filter=Q(registrations__status__in=Registration.ATTENDING_STATUSES), distinct=True),
     )
 
 

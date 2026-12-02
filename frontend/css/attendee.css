@@ -132,3 +132,8 @@ body:has(.event-dialog[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .register-sparks { display: none; }
 }
+
+.ticket-state { margin: .5rem 0 .75rem; }
+.ticket-cancellation { margin-top: 1rem; font-size: .875rem; }
+.ticket-cancellation summary { width: fit-content; color: #9b2524; cursor: pointer; }
+.ticket-cancellation form { display: grid; justify-items: start; gap: .65rem; margin-top: .6rem; }

@@ -12,6 +12,7 @@ urlpatterns = [
     path("events/<int:pk>/", attendee.event_detail, name="event-detail"),
     path("tickets/find/", attendee.ticket_lookup, name="ticket-lookup"),
     path("tickets/view/", attendee.ticket, name="ticket"),
+    path("tickets/<int:pk>/cancel/", attendee.cancel_ticket, name="ticket-cancel"),
     path("staff/login/", staff.StaffLoginView.as_view(), name="staff-login"),
     path("staff/logout/", auth_views.LogoutView.as_view(), name="staff-logout"),
     path("staff/", staff.staff_events, name="staff-events"),
@@ -22,5 +23,9 @@ urlpatterns = [
     path("staff/events/<int:pk>/interested/", staff.event_interested, name="event-interested"),
     path("staff/events/<int:pk>/attendees/", staff.attendees, name="attendees"),
     path("staff/events/<int:pk>/check-in/", staff.check_in, name="check-in"),
+    path("staff/events/<int:pk>/waitlist/promote/<int:registration_pk>/", staff.promote_waitlist, name="waitlist-promote"),
+    path("staff/events/<int:pk>/registrations/<int:registration_pk>/cancel/", staff.cancel_registration, name="staff-registration-cancel"),
+    path("staff/events/<int:pk>/registrations/<int:registration_pk>/undo/", staff.undo_check_in, name="check-in-undo"),
+    path("staff/events/<int:pk>/attendees.csv", staff.attendees_csv, name="attendees-csv"),
     path("admin/", admin.site.urls),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

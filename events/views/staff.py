@@ -1,6 +1,8 @@
+import csv
 import secrets
 from functools import partial
 
+from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import permission_required
 from django.contrib.auth.forms import AuthenticationForm
@@ -8,15 +10,16 @@ from django.contrib.auth.views import LoginView
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, Q
-from django.http import HttpResponseBadRequest
+from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
+from ..booking import attending, cancel, waitlist
 from ..forms.staff import CheckInForm, EventForm
-from ..models import Event, EventPhoto, Registration
+from ..models import CheckInUndo, Event, EventPhoto, Registration
 from .shared import event_data, interest_count, upcoming_events
 
 staff_required = staff_member_required(login_url="staff-login")
@@ -46,12 +49,17 @@ class StaffLoginView(LoginView):
 
 
 @staff_required
+@never_cache
 def staff_events(request):
     events = Event.objects.prefetch_related("photos").annotate(
-        registered=Count("registrations", distinct=True),
+        registered=Count("registrations", filter=Q(registrations__status__in=Registration.ATTENDING_STATUSES), distinct=True),
+        confirmed=Count("registrations", filter=Q(registrations__status=Registration.Status.CONFIRMED), distinct=True),
+        waitlisted=Count("registrations", filter=Q(registrations__status=Registration.Status.WAITLISTED), distinct=True),
+        cancelled=Count("registrations", filter=Q(registrations__status=Registration.Status.CANCELLED), distinct=True),
         checked_in=Count("registrations", filter=Q(registrations__status=Registration.Status.CHECKED_IN), distinct=True),
         interested_count=interest_count(),
     )
+    now = timezone.now()
     recent = Registration.objects.select_related("event")
     can_edit = request.user.has_perm("events.change_event")
     can_delete = request.user.has_perm("events.delete_event")
@@ -69,6 +77,8 @@ def staff_events(request):
         "props": {
             "events": [{
                 **event_data(event), "checkedIn": event.checked_in,
+                "confirmed": event.confirmed, "waitlisted": event.waitlisted, "cancelled": event.cancelled,
+                "noShows": event.confirmed if now >= event.starts_at else None,
                 "doorToday": timezone.localdate(event.starts_at) == timezone.localdate(),
                 "checkInUrl": reverse("check-in", args=[event.pk]),
                 "attendeesUrl": reverse("attendees", args=[event.pk]),
@@ -140,7 +150,7 @@ def event_edit(request, pk):
 @require_POST
 def event_visibility(request, pk):
     status = request.POST.get("status")
-    if status not in {"draft", "published"}:
+    if status not in {"draft", "published", "closed"}:
         return HttpResponseBadRequest("Invalid event status.")
     event = get_object_or_404(Event, pk=pk)
     Event.objects.filter(pk=event.pk, status__in=("draft", "published")).update(status=status)
@@ -177,7 +187,12 @@ def attendees(request, pk):
     registrations = event.registrations.all()
     term = request.GET.get("q", "").strip()
     return render(request, "events/staff/attendees.html", {
-        "event": event, "registered": registrations.count(), "q": term,
+        "event": event, "registered": attending(registrations).count(), "q": term,
+        "first_waitlisted": waitlist(event).first(),
+        "waitlisted_count": registrations.filter(status=Registration.Status.WAITLISTED).count(),
+        "cancelled_count": registrations.filter(status=Registration.Status.CANCELLED).count(),
+        "can_promote": event.status == "published" and event.ends_at > timezone.now()
+        and attending(registrations).count() < event.capacity,
         "staff_event_choices": Event.objects.only("title", "starts_at"),
         "checked_in": registrations.filter(status=Registration.Status.CHECKED_IN).count(),
         "registrations": registrations.filter(Q(full_name__icontains=term) | Q(ticket_code__icontains=term)),
@@ -195,11 +210,18 @@ def check_in(request, pk):
     }
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
+            event = get_object_or_404(Event.objects.select_for_update(), pk=pk)
             registration = event.registrations.select_for_update().filter(ticket_code=form.cleaned_data["ticket_code"]).first()
             if registration is None:
                 context.update(result="Invalid ticket", tone="error")
+            elif registration.status == Registration.Status.WAITLISTED:
+                context.update(result="On waitlist \u2014 not confirmed", tone="error")
+            elif registration.status == Registration.Status.CANCELLED:
+                context.update(result="Cancelled", tone="error")
             elif registration.status == Registration.Status.CHECKED_IN:
                 context.update(result="Already checked in", tone="warning", first_check_in=registration.checked_in_at)
+            elif registration.status != Registration.Status.CONFIRMED:
+                context.update(result="Invalid ticket", tone="error")
             elif timezone.localdate(event.starts_at) != timezone.localdate():
                 context.update(result="Check-in is only available on the event day.", tone="error")
             else:
@@ -209,4 +231,86 @@ def check_in(request, pk):
                 registration.save(update_fields=["status", "checked_in_at", "checked_in_by"])
                 context.update(result="Checked in", tone="success", attendee=registration.full_name)
         context["form"] = CheckInForm()
+    context["registered"] = attending(event.registrations).count()
+    context["checked_in"] = event.registrations.filter(status=Registration.Status.CHECKED_IN).count()
     return render(request, "events/staff/check_in.html", context)
+
+
+@staff_required
+@require_POST
+def promote_waitlist(request, pk, registration_pk):
+    with transaction.atomic():
+        event = get_object_or_404(Event.objects.select_for_update(), pk=pk)
+        first = waitlist(event).first()
+        if first is None or first.pk != registration_pk:
+            messages.error(request, "Select the first person on the waitlist.")
+        elif event.status != "published" or event.ends_at <= timezone.now():
+            messages.error(request, "The event must be open before you can promote someone.")
+        elif attending(event.registrations).count() >= event.capacity:
+            messages.error(request, "No spots are available yet.")
+        else:
+            first.status = Registration.Status.CONFIRMED
+            first.save(update_fields=["status"])
+            messages.success(request, f"{first.full_name} now has a confirmed ticket.")
+    return redirect("attendees", pk=pk)
+
+
+@staff_required
+@require_POST
+def cancel_registration(request, pk, registration_pk):
+    with transaction.atomic():
+        event = get_object_or_404(Event.objects.select_for_update(), pk=pk)
+        registration = get_object_or_404(event.registrations, pk=registration_pk)
+        if cancel(registration):
+            messages.success(request, "Registration cancelled.")
+        else:
+            messages.error(request, "Checked-in registrations cannot be cancelled.")
+    return redirect("attendees", pk=pk)
+
+
+@staff_required
+@require_POST
+def undo_check_in(request, pk, registration_pk):
+    with transaction.atomic():
+        event = get_object_or_404(Event.objects.select_for_update(), pk=pk)
+        registration = get_object_or_404(event.registrations, pk=registration_pk)
+        if registration.status != Registration.Status.CHECKED_IN:
+            messages.error(request, "This registration is not checked in.")
+        else:
+            CheckInUndo.objects.create(
+                registration=registration, undone_by=request.user,
+                original_checked_in_at=registration.checked_in_at,
+            )
+            registration.status = Registration.Status.CONFIRMED
+            registration.checked_in_at = None
+            registration.checked_in_by = None
+            registration.save(update_fields=["status", "checked_in_at", "checked_in_by"])
+            messages.success(request, f"Check-in undone for {registration.full_name}.")
+    return redirect("attendees", pk=pk)
+
+
+def csv_value(value):
+    return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) else value
+
+
+def csv_time(value):
+    return timezone.localtime(value).strftime("%Y-%m-%d %I:%M:%S %p") if value else ""
+
+
+@staff_required
+@require_GET
+@never_cache
+def attendees_csv(request, pk):
+    event = get_object_or_404(Event, pk=pk)
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="event-{event.pk}-attendees.csv"'
+    response.write("\ufeff")
+    writer = csv.writer(response)
+    writer.writerow(["Name", "Email", "Mobile", "Ticket code", "Registered at (Cebu)", "Status", "Checked in at (Cebu)"])
+    for registration in event.registrations.iterator():
+        writer.writerow([
+            csv_value(registration.full_name), csv_value(registration.email), registration.mobile,
+            registration.ticket_code, csv_time(registration.registered_at),
+            registration.get_status_display(), csv_time(registration.checked_in_at),
+        ])
+    return response
