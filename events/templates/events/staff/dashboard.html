@@ -1,0 +1,10 @@
+{% extends "events/staff/staff_base.html" %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+{% block staff_scripts %}
+  <script type="module" src="{% static 'events/react/app.js' %}?v=staff-sidebar"></script>
+{% endblock %}
+{% block staff_workspace %}
+  {% include "events/shared/react_mount.html" %}
+  <noscript>Enable JavaScript to see dashboard totals and event management.</noscript>
+{% endblock %}

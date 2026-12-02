@@ -5,37 +5,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Staff{% endblock %} | Eventora</title>
-  <link rel="stylesheet" href="{% static 'events/react/app.css' %}">
+  <link rel="stylesheet" href="{% static 'events/react/app.css' %}?v=staff-sidebar">
+  {% block staff_scripts %}{% endblock %}
 </head>
 <body>
 <div class="dashboard">
-  <aside class="sidebar">
-    <a href="{% url 'staff-events' %}" class="brand"><span class="brand-icon" aria-hidden="true">✓</span><span>Eventora <small>EVENT OPERATIONS</small></span></a>
-    <nav aria-label="Staff workspace">
-      {% if door_mode %}
-        <a href="{% url 'door-events' %}">Choose event</a>
-      {% else %}
-        <a href="{% url 'staff-events' %}">Overview</a>
-        <a href="{% url 'staff-events' %}#events">Events</a>
-        {% if perms.events.add_event %}<a href="{% url 'event-create' %}">Create an event</a>{% endif %}
-        <a href="{% url 'staff-team' %}">Staff team</a>
-        <a href="{% url 'staff-audit' %}">Audit log</a>
-      {% endif %}
-    </nav>
-    <div class="profile">
-      <div>{{ user.get_full_name|default:user.username }}<small>Staff</small></div>
-      <form method="post" action="{% url 'staff-logout' %}">{% csrf_token %}<button class="button">Sign out</button></form>
-    </div>
-  </aside>
+  {% include "events/staff/sidebar.html" %}
   <div class="workspace">
     <header class="dashboard-bar">
-      <span>Cebu local time · Asia/Manila (UTC+8)</span>
-      {% block staff_header_actions %}<a href="{% url 'event-list' %}">Event feed</a>{% endblock %}
+      <span>{% include "events/staff/navigation_icon.html" with icon="activity" %} Cebu local time · Asia/Manila (UTC+8)</span>
+      {% block staff_header_actions %}
+        {% if not door_mode %}
+          <a class="button outline" href="{% url 'event-feed-preview' %}">
+            {% include "events/staff/navigation_icon.html" with icon="preview" %} Preview public events
+          </a>
+        {% endif %}
+      {% endblock %}
     </header>
-    <main class="staff-page">
-      {% include "events/shared/feedback.html" %}
-      {% block content %}{% endblock %}
-    </main>
+    {% block staff_workspace %}
+      <main class="staff-page">
+        {% include "events/shared/feedback.html" %}
+        {% block content %}{% endblock %}
+      </main>
+    {% endblock %}
   </div>
 </div>
 </body>

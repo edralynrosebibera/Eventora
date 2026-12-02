@@ -1,0 +1,7 @@
+{% load static %}
+<div id="eventora-app" data-screen="{{ screen }}" data-csrf="{{ csrf_token }}"
+  data-event-image="{% static 'events/attendee/meetup-cover.png' %}"
+  data-home="{% url 'event-list' %}" data-login="{% url 'staff-login' %}"
+  data-register="{% url 'register' %}" data-lookup="{% url 'ticket-lookup' %}"
+  data-dashboard="{% url 'staff-events' %}"></div>
+{{ props|json_script:"eventora-props" }}

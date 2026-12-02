@@ -9,12 +9,7 @@
   <script type="module" src="{% static 'events/react/app.js' %}"></script>
 </head>
 <body>
-  <div id="eventora-app" data-screen="{{ screen }}" data-csrf="{{ csrf_token }}"
-    data-event-image="{% static 'events/attendee/meetup-cover.png' %}"
-    data-home="{% url 'event-list' %}" data-login="{% url 'staff-login' %}"
-    data-register="{% url 'register' %}" data-lookup="{% url 'ticket-lookup' %}"
-    data-dashboard="{% url 'staff-events' %}" data-logout="{% url 'staff-logout' %}"></div>
-  {{ props|json_script:"eventora-props" }}
+  {% include "events/shared/react_mount.html" %}
   <noscript>Enable JavaScript to use this Eventora screen. <a href="{% url 'event-list' %}">Browse events</a></noscript>
 </body>
 </html>

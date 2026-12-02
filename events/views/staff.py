@@ -76,7 +76,7 @@ def staff_events(request):
             "checkedInAt": registration.checked_in_at.isoformat() if registration.checked_in_at else None,
         }
 
-    return render(request, "events/shared/react.html", {
+    return render(request, "events/staff/dashboard.html", {
         "title": "Event operations dashboard", "screen": "dashboard",
         "props": {
             "events": [{
@@ -96,9 +96,6 @@ def staff_events(request):
             "arrivals": [registration_data(registration) for registration in recent.filter(
                 status=Registration.Status.CHECKED_IN, checked_in_at__isnull=False,
             ).order_by("-checked_in_at", "-pk")[:5]],
-            "staffName": request.user.get_full_name() or request.user.get_username(),
-            "auditUrl": reverse("staff-audit"), "teamUrl": reverse("staff-team"),
-            "previewUrl": reverse("event-feed-preview"),
             "createUrl": reverse("event-create") if request.user.has_perm("events.add_event") else "",
         },
     })

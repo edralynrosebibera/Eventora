@@ -1,0 +1,53 @@
+<aside class="sidebar">
+  <a href="{% if door_mode %}{% url 'door-events' %}{% else %}{% url 'staff-events' %}{% endif %}" class="brand">
+    <span class="brand-icon">{% include "events/staff/navigation_icon.html" with icon="brand" %}</span>
+    <span>Eventora <small>EVENT OPERATIONS</small></span>
+  </a>
+  {% with page=request.resolver_match.url_name %}
+    <nav aria-label="Staff workspace">
+      {% if door_mode %}
+        <a href="{% url 'door-events' %}"{% if page == 'door-events' %} aria-current="page"{% else %} aria-current="location"{% endif %}>
+          {% include "events/staff/navigation_icon.html" with icon="scan" %} Choose event
+        </a>
+      {% else %}
+        <a href="{% url 'staff-events' %}#overview" data-staff-section="overview"{% if page == 'staff-events' %} aria-current="location"{% endif %}>
+          {% include "events/staff/navigation_icon.html" with icon="overview" %} Overview
+        </a>
+        <a href="{% url 'staff-events' %}#events" data-staff-section="events"{% if page == 'event-edit' or page == 'event-delete' or page == 'event-interested' %} aria-current="location"{% endif %}>
+          {% include "events/staff/navigation_icon.html" with icon="calendar" %} Events
+        </a>
+        <a href="{% url 'staff-events' %}#check-in" data-staff-section="check-in"{% if page == 'check-in' or page == 'door-events' %} aria-current="location"{% endif %}>
+          {% include "events/staff/navigation_icon.html" with icon="scan" %} Check-in
+        </a>
+        <a href="{% url 'staff-events' %}#attendees" data-staff-section="attendees"{% if page == 'attendees' %} aria-current="location"{% endif %}>
+          {% include "events/staff/navigation_icon.html" with icon="attendees" %} Attendees
+        </a>
+        <a href="{% url 'staff-team' %}"{% if page == 'staff-team' %} aria-current="page"{% endif %}>
+          {% include "events/staff/navigation_icon.html" with icon="attendees" %} Staff team
+        </a>
+        <a href="{% url 'staff-audit' %}"{% if page == 'staff-audit' %} aria-current="page"{% endif %}>
+          {% include "events/staff/navigation_icon.html" with icon="activity" %} Audit log
+        </a>
+        {% if perms.events.add_event %}
+          <a href="{% url 'event-create' %}"{% if page == 'event-create' %} aria-current="page"{% endif %}>
+            {% include "events/staff/navigation_icon.html" with icon="create" %} Create an event
+          </a>
+        {% endif %}
+      {% endif %}
+    </nav>
+  {% endwith %}
+  {% with staff_name=user.get_full_name|default:user.username %}
+    <div class="profile">
+      {% with names=staff_name.split %}
+        <span class="avatar" aria-hidden="true">{{ names.0|slice:":1"|upper }}{% if names.1 %}{{ names.1|slice:":1"|upper }}{% endif %}</span>
+      {% endwith %}
+      <div>{{ staff_name }}<small>Staff</small></div>
+      <form method="post" action="{% url 'staff-logout' %}">
+        {% csrf_token %}
+        <button class="icon-button" aria-label="Sign out" title="Sign out">
+          {% include "events/staff/navigation_icon.html" with icon="sign-out" %}
+        </button>
+      </form>
+    </div>
+  {% endwith %}
+</aside>

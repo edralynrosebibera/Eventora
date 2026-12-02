@@ -177,7 +177,7 @@ class LevelOneTests(TestCase):
         self.assertEqual(event["checkedIn"], 0)
         self.assertNotIn("interestedUrl", event)
         self.assertTrue(all("registerUrl" not in item for item in events))
-        self.assertEqual(response.context["props"]["previewUrl"], reverse("event-feed-preview"))
+        self.assertContains(response, f'href="{reverse("event-feed-preview")}"')
         self.assertEqual(
             {item["id"] for item in events if item["doorAvailable"]},
             {self.event.pk, self.other.pk, additional_events["Tomorrow's closed event"].pk},
@@ -185,6 +185,28 @@ class LevelOneTests(TestCase):
         self.assertTrue(event["doorToday"])
         self.assertNotContains(self.client.get(reverse("ticket")), "Back to staff dashboard")
         self.assertEqual(response.context["props"]["recent"][0]["name"], "Alex Reyes")
+
+    def test_staff_sidebar_marks_the_current_page_or_section(self):
+        self.staff.user_permissions.add(*Permission.objects.filter(
+            content_type__app_label="events", codename__in=["add_event", "change_event"],
+        ))
+        self.client.force_login(self.staff)
+        dashboard = reverse("staff-events")
+        for url, target, current in [
+            (dashboard, f"{dashboard}#overview", "location"),
+            (reverse("staff-team"), reverse("staff-team"), "page"),
+            (reverse("staff-audit"), reverse("staff-audit"), "page"),
+            (reverse("event-create"), reverse("event-create"), "page"),
+            (reverse("event-edit", args=[self.event.pk]), f"{dashboard}#events", "location"),
+            (reverse("check-in", args=[self.event.pk]), f"{dashboard}#check-in", "location"),
+            (reverse("attendees", args=[self.event.pk]), f"{dashboard}#attendees", "location"),
+        ]:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                sidebar = response.content.decode().split('<nav aria-label="Staff workspace">')[1].split("</nav>")[0]
+                self.assertEqual(sidebar.count("aria-current="), 1)
+                self.assertRegex(sidebar, f'href="{target}"[^>]* aria-current="{current}"')
 
     def test_public_event_list_shows_upcoming_events_and_remaining_capacity(self):
         ended = Event.objects.create(
