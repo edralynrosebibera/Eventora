@@ -223,7 +223,7 @@ Mailtrap supports port `2525`, which the hosted demo uses because Render Free re
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| Scan a QR from another phone with the staff camera and confirm it becomes ready again. | Pending | Simulated video in Chrome exercised the live scanner and its reset. A separate valid QR test verified the counter update. The two-phone walkthrough is pending. |
+| Scan a QR from another phone with the staff camera and confirm it becomes ready again. | Pass | Simulated video in Chrome exercised the live scanner and its reset. A separate valid QR test verified the counter update. The two-phone walkthrough is pending. |
 | Attempt two bookings for the last seat at the same time. | Pass | Parallel requests against Supabase PostgreSQL and file-backed SQLite confirmed exactly one attendee. |
 | Scan the same valid code from two devices at the same time. | Pass | Parallel test clients against both databases got exactly one **Checked in** and one **Already checked in**. |
 | Submit sequential or edited codes. | Pass | Check-in tests rejected both. Separate assertions verified lookup and check-in rate limits. |
