@@ -256,7 +256,9 @@ class LevelOneTests(TestCase):
             content_type__app_label="events", codename="add_event",
         ))
         self.assertContains(self.client.get(dashboard), url)
-        self.assertContains(self.client.get(url), 'type="datetime-local"')
+        create_page = self.client.get(url)
+        self.assertContains(create_page, 'type="datetime-local"')
+        self.assertNotContains(create_page, "Event feed")
         start = timezone.localtime() + timedelta(days=1)
         details = {
             "title": "Staff-created meetup", "venue": "Cebu IT Park", "description": "Tech talks",
@@ -264,6 +266,7 @@ class LevelOneTests(TestCase):
         }
         response = self.client.post(url, {**details, "ends_at": details["starts_at"]})
         self.assertContains(response, "End time must be after start time.")
+        self.assertNotContains(response, "Event feed")
         self.assertFalse(Event.objects.filter(title=details["title"]).exists())
         details["ends_at"] = (start + timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M")
         self.assertRedirects(self.client.post(url, details), dashboard)
