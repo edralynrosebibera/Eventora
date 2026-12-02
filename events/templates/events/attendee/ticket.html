@@ -18,12 +18,13 @@
 
   <main class="ticket-page">
     <a class="ticket-back" href="{% url 'event-list' %}">← Back to events</a>
-    <h1>Your ticket</h1>
+    <h1>{% if waitlist_position %}Your waitlist entry{% else %}Your ticket{% endif %}</h1>
+    {% include "events/shared/feedback.html" %}
     <article class="panel ticket-card" aria-labelledby="ticket-event">
       <div class="ticket-info">
         <div class="spread">
           <span class="eyebrow">EVENT TICKET</span>
-          <span class="tag green">{{ registration.get_status_display }}</span>
+          <span class="tag {% if registration.status == "waitlisted" %}amber{% elif qr %}green{% endif %}">{{ registration.get_status_display }}</span>
         </div>
         <h2 id="ticket-event">{{ event.title }}</h2>
         <dl class="ticket-details">
@@ -40,14 +41,31 @@
         </dl>
       </div>
       <section class="ticket-scan" aria-labelledby="ticket-check-in">
-        <h3 id="ticket-check-in">Scan at check-in</h3>
-        <img class="ticket-qr" width="240" height="240" alt="QR code for ticket {{ registration.ticket_code }}" src="data:image/svg+xml;base64,{{ qr }}">
+        {% if qr %}
+          <h3 id="ticket-check-in">Scan at check-in</h3>
+          <img class="ticket-qr" width="240" height="240" alt="QR code for ticket {{ registration.ticket_code }}" src="data:image/svg+xml;base64,{{ qr }}">
+        {% elif waitlist_position %}
+          <h3 id="ticket-check-in">You are #{{ waitlist_position }} on the waitlist</h3>
+          <p class="muted ticket-state">Use Find ticket to check for a confirmed QR ticket.</p>
+        {% else %}
+          <h3 id="ticket-check-in">Registration cancelled</h3>
+        {% endif %}
         <p class="eyebrow muted">TICKET CODE</p>
         <code class="ticket-code" id="ticket-code">{{ registration.ticket_code }}</code>
         <button class="button outline ticket-copy" type="button" id="copy-ticket-code" hidden>Copy ticket code</button>
         <p class="ticket-copy-status" id="ticket-copy-status" role="status"></p>
       </section>
     </article>
+    {% if registration.status == "confirmed" or registration.status == "waitlisted" %}
+      <details class="ticket-cancellation">
+        <summary>Cancel registration</summary>
+        <form method="post" action="{% url 'ticket-cancel' registration.pk %}">
+          {% csrf_token %}
+          <p>This releases your place at the event.</p>
+          <button type="submit" class="button outline">Confirm cancellation</button>
+        </form>
+      </details>
+    {% endif %}
     <p class="ticket-help">Save this code to <a href="{% url 'ticket-lookup' %}">find your ticket</a> later with your registration email.</p>
   </main>
 </body>

@@ -4,12 +4,16 @@ from io import BytesIO
 
 import qrcode
 from qrcode.image.svg import SvgPathImage
+from django.contrib import messages
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST
 
+from ..booking import attending, cancel, waitlist_position
 from ..forms.attendee import LookupForm, RegistrationForm
 from ..models import Event, Registration
 from .shared import event_data, upcoming_events
@@ -27,21 +31,25 @@ def event_list(request):
     })
 
 
-def save_registration(request, event, form):
+def save_registration(request, event, form, *, join_waitlist=False):
     with transaction.atomic():
         current = Event.objects.select_for_update().filter(pk=event.pk).first()
         if current is None or current.status != "published" or current.ends_at <= timezone.now():
             form.add_error(None, "Registration is closed.")
-        elif current.registrations.filter(email__iexact=form.cleaned_data["email"]).exists():
+        elif current.registrations.exclude(status=Registration.Status.CANCELLED).filter(email__iexact=form.cleaned_data["email"]).exists():
             form.add_error("email", "This email is already registered for this event.")
         else:
-            event.registered = current.registrations.count()
+            event.registered = attending(current.registrations).count()
             event.capacity = current.capacity
-            if event.registered >= event.capacity:
-                form.add_error(None, "This event is full.")
+            full = event.registered >= event.capacity
+            if full and not join_waitlist:
+                form.add_error(None, "This event is full. You can join the waitlist.")
+            elif join_waitlist and not full:
+                form.add_error(None, "A spot is available. Choose Register to claim it.")
             else:
                 registration = current.registrations.create(
                     **form.cleaned_data, ticket_code="EVT-" + secrets.token_hex(12).upper(),
+                    status=Registration.Status.WAITLISTED if full else Registration.Status.CONFIRMED,
                 )
                 request.session["ticket_id"] = registration.pk
                 return redirect("ticket")
@@ -77,7 +85,9 @@ def register(request):
     errors = {}
     if request.method == "POST":
         if form.is_valid() and selected:
-            response = save_registration(request, selected, form)
+            response = save_registration(
+                request, selected, form, join_waitlist=request.POST.get("intent") == "waitlist",
+            )
             if response:
                 return response
         if selected is None:
@@ -120,13 +130,34 @@ def ticket(request):
     return render_ticket(request, registration)
 
 
+@require_POST
+def cancel_ticket(request, pk):
+    if request.session.get("ticket_id") != pk:
+        raise Http404
+    registration = get_object_or_404(Registration, pk=pk)
+    with transaction.atomic():
+        event = get_object_or_404(Event.objects.select_for_update(), pk=registration.event_id)
+        registration = get_object_or_404(event.registrations, pk=pk)
+        if cancel(registration):
+            messages.success(request, "Registration cancelled.")
+        else:
+            messages.error(request, "Checked-in registrations cannot be cancelled.")
+    return redirect("ticket")
+
+
 def render_ticket(request, registration):
-    qr = qrcode.make(registration.ticket_code, image_factory=SvgPathImage)
-    output = BytesIO()
-    qr.save(output)
+    qr = None
+    if registration.status in Registration.ATTENDING_STATUSES:
+        image = qrcode.make(registration.ticket_code, image_factory=SvgPathImage)
+        output = BytesIO()
+        image.save(output)
+        qr = b64encode(output.getvalue()).decode("ascii")
+    position = None
+    if registration.status == Registration.Status.WAITLISTED:
+        position = waitlist_position(registration)
     response = render(request, "events/attendee/ticket.html", {
         "registration": registration, "event": registration.event,
-        "qr": b64encode(output.getvalue()).decode("ascii"),
+        "qr": qr, "waitlist_position": position,
     })
     response["Cache-Control"] = "private, no-store"
     return response

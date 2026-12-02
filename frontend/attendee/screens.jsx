@@ -6,9 +6,10 @@ import { EventGallery, EventPreview } from "./gallery";
 
 export function Register({ event: selectedEvent, detailsUrl, errors, values, events, selectedId }) {
   const event = selectedEvent ?? events?.find((item) => item.id === selectedId);
+  const full = event?.spots === 0;
   return <AuthLayout preview={event ? <EventPreview event={event} /> : undefined} topAction={<a href={detailsUrl || urls.home}>{detailsUrl ? "Back to event details" : "Back to event feed"}</a>}>
-    <FormTitle icon={Ticket} label="FREE EVENT REGISTRATION" title="Save your seat"
-      description="Add your details to join the guest list." />
+    <FormTitle icon={Ticket} label="FREE EVENT REGISTRATION" title={full ? "Join the waitlist" : "Save your seat"}
+      description={full ? "Enter your details to get a place in line." : "Add your details to join the guest list."} />
     {event ? <>
       <section className="panel event-summary">
         <div className="spread"><div><span className="eyebrow muted">SELECTED EVENT</span><h3>{event.title}</h3></div>
@@ -20,12 +21,13 @@ export function Register({ event: selectedEvent, detailsUrl, errors, values, eve
       <form method="post" action={urls.register} className="auth-form" noValidate>
         <Csrf />
         <input type="hidden" name="event" value={event.id} />
+        <input type="hidden" name="intent" value={full ? "waitlist" : "register"} />
         <Field errors={errors} name="full_name" label="Full name" autoComplete="name" defaultValue={values.full_name} placeholder="Enter your full name" />
         <Field errors={errors} name="email" label="Email address" type="email" autoComplete="email" defaultValue={values.email} placeholder="you@example.com" />
         <Field errors={errors} name="mobile" label="Mobile number" type="tel" inputMode="numeric"
           autoComplete="tel" defaultValue={values.mobile} placeholder="09XXXXXXXXX" help="Use 11 digits starting with 09." />
         <Errors errors={errors} field="__all__" />
-        <Submit disabled={!event.spots}>Register for free</Submit>
+        <Submit>{full ? "Join waitlist" : "Register for free"}</Submit>
       </form>
     </> : <p className="post-description">Choose an available event from the <a href={urls.home}>event feed</a> to register.</p>}
     <p className="form-foot">Already registered? <a href={urls.lookup}>Find your ticket</a></p>
@@ -127,7 +129,10 @@ function EventDetailContent({ event, registerUrl }) {
         <div className="detail-actions">
           <Availability event={event} />
           {event.spots ? <RegisterLink href={registerUrl} />
-              : <button type="button" className="button outline" disabled>Register</button>}
+              : <>
+                  <button type="button" className="button outline" disabled>Register</button>
+                  <a className="button" href={registerUrl}>Join waitlist</a>
+                </>}
           <a className="button outline" href={urls.lookup}><Ticket aria-hidden="true" /> Find ticket</a>
         </div>
       </div>

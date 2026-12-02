@@ -1,18 +1,35 @@
-﻿{% extends "events/staff/staff_base.html" %}
+{% extends "events/staff/staff_base.html" %}
 {% block title %}Attendees{% endblock %}
 {% block content %}
 <header class="staff-heading">
   <a href="{% url 'staff-events' %}#events">← All staff events</a>
   <div class="spread">
     <h1>Attendees</h1>
-    <a class="button" href="{% url 'check-in' event.pk %}">Check in</a>
+    <div class="actions">
+      <a class="button" href="{% url 'check-in' event.pk %}">Check in</a>
+      <a class="button outline" href="{% url 'attendees-csv' event.pk %}">Export CSV</a>
+    </div>
   </div>
 </header>
 {% include "events/staff/event_picker.html" with page="attendees" %}
 <section class="staff-totals" aria-label="Event totals">
   <article class="panel metric"><p class="muted">Registered / capacity</p><strong>{{ registered }} / {{ event.capacity }}</strong></article>
   <article class="panel metric"><p class="muted">Checked in / registered</p><strong>{{ checked_in }} / {{ registered }}</strong></article>
+  <article class="panel metric"><p class="muted">Waitlisted</p><strong>{{ waitlisted_count }}</strong></article>
+  <article class="panel metric"><p class="muted">Cancelled</p><strong>{{ cancelled_count }}</strong></article>
 </section>
+{% if first_waitlisted %}
+<section class="panel padded spread" aria-labelledby="waitlist-heading">
+  <div><h2 id="waitlist-heading">Next on the waitlist</h2><p class="staff-hint">{{ first_waitlisted.full_name }}</p></div>
+  {% if can_promote %}
+    <form method="post" action="{% url 'waitlist-promote' event.pk first_waitlisted.pk %}">
+      {% csrf_token %}<button class="button" type="submit">Promote to confirmed</button>
+    </form>
+  {% else %}
+    <p class="muted">Promotion requires an open event with an available spot.</p>
+  {% endif %}
+</section>
+{% endif %}
 <section class="panel" aria-labelledby="guest-list">
   <div class="padded staff-list-heading">
     <h2 id="guest-list">Guest list</h2>
@@ -29,7 +46,7 @@
       <thead>
         <tr>
           <th scope="col">Name</th><th scope="col">Email</th><th scope="col">Mobile</th>
-          <th scope="col">Ticket code</th><th scope="col">Registered at (Cebu)</th><th scope="col">Check-in status</th>
+          <th scope="col">Ticket code</th><th scope="col">Registered at (Cebu)</th><th scope="col">Status</th><th scope="col">Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -43,11 +60,22 @@
             <td>{% if registration.status == "checked_in" %}
               <span class="tag green">Checked in</span>
             {% else %}
-              <span class="tag">Not checked in</span>
+              <span class="tag">{% if registration.status == "confirmed" %}Not checked in{% else %}{{ registration.get_status_display }}{% endif %}</span>
             {% endif %}</td>
+            <td>
+              {% if registration.status == "checked_in" %}
+                <form method="post" action="{% url 'check-in-undo' event.pk registration.pk %}">
+                  {% csrf_token %}<button class="button outline" type="submit">Undo check-in</button>
+                </form>
+              {% elif registration.status != "cancelled" %}
+                <form method="post" action="{% url 'staff-registration-cancel' event.pk registration.pk %}">
+                  {% csrf_token %}<button class="button outline staff-danger-outline" type="submit">Cancel registration</button>
+                </form>
+              {% else %}?{% endif %}
+            </td>
           </tr>
         {% empty %}
-          <tr><td colspan="6">{% if q %}No matching registrations.{% else %}No registrations yet.{% endif %}</td></tr>
+          <tr><td colspan="7">{% if q %}No matching registrations.{% else %}No registrations yet.{% endif %}</td></tr>
         {% endfor %}
       </tbody>
     </table>

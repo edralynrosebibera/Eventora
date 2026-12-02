@@ -1,0 +1,3 @@
+﻿{% for message in messages %}
+  <p role="status" class="form-feedback{% if message.level_tag == 'error' %} form-feedback-error{% endif %}">{{ message }}</p>
+{% endfor %}

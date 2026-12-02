@@ -1,4 +1,4 @@
-﻿from django.core.exceptions import ValidationError
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 
@@ -30,11 +30,15 @@ class Event(models.Model):
 
     def clean(self):
         super().clean()
-        if self.starts_at and self.ends_at:
-            if self.ends_at <= self.starts_at:
-                raise ValidationError({
-                    "ends_at": "End time must be after start time."
-                })
+        errors = {}
+        if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
+            errors["ends_at"] = "End time must be after start time."
+        if self.pk and self.capacity is not None:
+            registered = self.registrations.filter(status__in=Registration.ATTENDING_STATUSES).count()
+            if self.capacity < registered:
+                errors["capacity"] = "Capacity cannot be lower than the number already registered."
+        if errors:
+            raise ValidationError(errors)
 
     def __str__(self):
         return self.title
@@ -42,6 +46,10 @@ class Registration(models.Model):
     class Status(models.TextChoices):
         CONFIRMED = "confirmed", "Confirmed"
         CHECKED_IN = "checked_in", "Checked in"
+        WAITLISTED = "waitlisted", "Waitlisted"
+        CANCELLED = "cancelled", "Cancelled"
+
+    ATTENDING_STATUSES = (Status.CONFIRMED, Status.CHECKED_IN)
 
     event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="registrations")
     attendee = models.ForeignKey(
@@ -61,8 +69,18 @@ class Registration(models.Model):
     class Meta:
         ordering = ["registered_at", "pk"]
         constraints = [
-            models.UniqueConstraint("event", models.functions.Lower("email"), name="event_email_unique"),
+            models.UniqueConstraint(
+                "event", models.functions.Lower("email"),
+                condition=~models.Q(status="cancelled"), name="event_active_email_unique",
+            ),
         ]
+
+
+class CheckInUndo(models.Model):
+    registration = models.ForeignKey(Registration, on_delete=models.CASCADE, related_name="check_in_undos")
+    undone_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True)
+    undone_at = models.DateTimeField(auto_now_add=True)
+    original_checked_in_at = models.DateTimeField(null=True)
 
 
 class EventPreference(models.Model):

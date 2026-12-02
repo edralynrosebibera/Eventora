@@ -86,11 +86,13 @@ export function Dashboard({ events, recent, arrivals, staffName, createUrl }) {
         <section className="panel" id="events">
           <div className="padded"><h2>Events</h2></div>
           <div className="table-scroll" role="region" aria-label="Events table" tabIndex="0"><table>
-            <thead><tr><th>Event</th><th>Status</th><th>Registered / capacity</th><th>Checked in</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Event</th><th>Status</th><th>Registered / capacity</th><th>Confirmed</th><th>Waitlisted</th><th>Cancelled</th><th>Checked in</th><th>No-shows</th><th>Actions</th></tr></thead>
             <tbody>{events.map((event) => <tr key={event.id}>
               <th scope="row">{event.title}<small>{schedule(event)}<br />{event.venue}</small></th>
               <td><Tag status={event.status === "Published" && !event.spots ? "Full" : event.status} /></td>
-              <td>{event.registered} / {event.capacity}</td><td>{event.checkedIn} / {event.registered}</td>
+              <td>{event.registered} / {event.capacity}</td>
+              <td>{event.confirmed ?? 0}</td><td>{event.waitlisted ?? 0}</td><td>{event.cancelled ?? 0}</td>
+              <td>{event.checkedIn} / {event.registered}</td><td>{event.noShows ?? "?"}</td>
               <td><div className="staff-event-actions">
                 <a href={event.attendeesUrl}>Attendees</a>
                 {event.interestedUrl && <a className="button outline" href={event.interestedUrl}>Interested ({event.interestedCount})</a>}
@@ -101,9 +103,14 @@ export function Dashboard({ events, recent, arrivals, staffName, createUrl }) {
                   <input type="hidden" name="status" value={event.visibility === "published" ? "draft" : "published"} />
                   <button className="button outline">{event.visibility === "published" ? "Hide" : "Publish"}</button>
                 </form>}
+                {event.hideUrl && event.visibility !== "closed" && <form method="post" action={event.hideUrl}>
+                  <Csrf />
+                  <input type="hidden" name="status" value="closed" />
+                  <button className="button outline">Close event</button>
+                </form>}
                 {event.deleteUrl && <a className="button outline staff-danger-outline" href={event.deleteUrl}>Delete</a>}
               </div></td>
-            </tr>)}{!events.length && <tr><td colSpan="5">No events yet.</td></tr>}</tbody>
+            </tr>)}{!events.length && <tr><td colSpan="9">No events yet.</td></tr>}</tbody>
           </table></div>
         </section>
         <section className="panel" id="attendees">

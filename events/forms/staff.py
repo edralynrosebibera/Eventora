@@ -61,9 +61,6 @@ class EventForm(forms.ModelForm):
         kept = len(self.existing_photos) - (len(removed) if removed is not None else 0)
         if kept + len(added) > 5:
             self.add_error("photos", "Keep a maximum of five photos per event.")
-        capacity = data.get("capacity")
-        if self.instance.pk and capacity is not None and capacity < self.instance.registrations.count():
-            self.add_error("capacity", "Capacity cannot be lower than the number already registered.")
         return data
 
     class Meta:
