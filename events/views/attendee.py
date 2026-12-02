@@ -21,18 +21,13 @@ from ..models import Event, EventPhoto, Registration
 from ..notifications import send_registration_email
 from ..operations import audit, lookup_client_ip, retry_after
 from ..roles import is_organizer
-from .shared import event_data, upcoming_events
+from .shared import event_data, published_event_posts, upcoming_events
 
 
 @never_cache
 def event_list(request):
-    events = list(upcoming_events())
-    posts = [{
-        **event_data(event),
-        "detailsUrl": reverse("event-detail", args=[event.pk]),
-    } for event in events]
     return render(request, "events/shared/react.html", {
-        "title": "Upcoming events", "screen": "feed", "props": {"posts": posts},
+        "title": "Upcoming events", "screen": "feed", "props": {"posts": published_event_posts()},
     })
 
 
@@ -105,7 +100,6 @@ def register(request):
         "title": "Attendee registration", "screen": "register",
         "props": {
             "event": event_data(selected) if selected else None,
-            "detailsUrl": reverse("event-detail", args=[selected.pk]) if selected else "",
             "values": {field: form[field].value() or "" for field in form.fields},
             "errors": {**dict(form.errors), **errors},
         },

@@ -12,13 +12,22 @@
   <header class="feed-header">
     <div class="feed-header-inner">
       <a class="brand" href="{% url 'event-list' %}"><span class="brand-icon" aria-hidden="true">✓</span><span>Eventora</span></a>
-      <a class="button outline" href="{% url 'ticket-lookup' %}">Find a ticket</a>
+      <nav class="actions" aria-label="Ticket navigation">
+        {% include "events/shared/staff_dashboard_link.html" %}
+        <a class="button outline" href="{% url 'ticket-lookup' %}">Find a ticket</a>
+      </nav>
     </div>
   </header>
 
   <main class="ticket-page">
     <a class="ticket-back" href="{% url 'event-list' %}">← Back to events</a>
-    <h1>{% if waitlist_position %}Your waitlist entry{% else %}Your ticket{% endif %}</h1>
+    <div class="spread ticket-title">
+      <h1>{% if waitlist_position %}Your waitlist entry{% else %}Your ticket{% endif %}</h1>
+      {% if registration.status == "confirmed" or registration.status == "waitlisted" %}
+        {% url 'ticket-cancel' registration.pk as cancel_url %}
+        {% include "events/shared/cancel_registration_action.html" %}
+      {% endif %}
+    </div>
     {% include "events/shared/feedback.html" %}
     <article class="panel ticket-card" aria-labelledby="ticket-event">
       <div class="ticket-info">
@@ -56,17 +65,8 @@
         <p class="ticket-copy-status" id="ticket-copy-status" role="status"></p>
       </section>
     </article>
-    {% if registration.status == "confirmed" or registration.status == "waitlisted" %}
-      <details class="ticket-cancellation">
-        <summary>Cancel registration</summary>
-        <form method="post" action="{% url 'ticket-cancel' registration.pk %}">
-          {% csrf_token %}
-          <p>This releases your place at the event.</p>
-          <button type="submit" class="button outline">Confirm cancellation</button>
-        </form>
-      </details>
-    {% endif %}
     <p class="ticket-help">Save this code to <a href="{% url 'ticket-lookup' %}">find your ticket</a> later with your registration email.</p>
+    {% if cancel_url %}{% include "events/shared/cancel_registration_dialog.html" %}{% endif %}
   </main>
 </body>
 </html>

@@ -68,10 +68,9 @@
                   {% csrf_token %}<button class="button outline" type="submit">Undo check-in</button>
                 </form>
               {% elif registration.status != "cancelled" %}
-                <form method="post" action="{% url 'staff-registration-cancel' event.pk registration.pk %}">
-                  {% csrf_token %}<button class="button outline staff-danger-outline" type="submit">Cancel registration</button>
-                </form>
-              {% else %}?{% endif %}
+                {% url 'staff-registration-cancel' event.pk registration.pk as cancel_url %}
+                {% include "events/shared/cancel_registration_action.html" %}
+              {% else %}&mdash;{% endif %}
             </td>
           </tr>
         {% empty %}
@@ -81,4 +80,5 @@
     </table>
   </div>
 </section>
+{% include "events/shared/cancel_registration_dialog.html" %}
 {% endblock %}

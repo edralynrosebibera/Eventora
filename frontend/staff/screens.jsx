@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Activity, CalendarDays, CheckCircle2, Clock3, LayoutDashboard, LogOut, ScanLine, Search, ShieldCheck, Ticket, UserPlus, UsersRound } from "lucide-react";
+import { Activity, CalendarDays, CheckCircle2, Clock3, Eye, LayoutDashboard, LogOut, ScanLine, Search, ShieldCheck, Ticket, UserPlus, UsersRound } from "lucide-react";
 import { urls, localDate, localTime } from "../shared/runtime";
 import { AuthLayout, Brand, Confetti, Csrf, Errors, EventDetails, Field, FormTitle, schedule, Submit, Tag } from "../shared/ui";
 
@@ -33,7 +33,7 @@ function Metric({ label, value, note, icon: Icon }) {
   </article>;
 }
 
-export function Dashboard({ events, recent, arrivals, staffName, createUrl, teamUrl, auditUrl }) {
+export function Dashboard({ events, recent, arrivals, staffName, createUrl, teamUrl, auditUrl, previewUrl }) {
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase();
   const matching = recent.filter((row) => [row.name, row.code].some((value) => value.toLowerCase().includes(term)));
@@ -59,7 +59,10 @@ export function Dashboard({ events, recent, arrivals, staffName, createUrl, team
     <div className="workspace">
       <header className="dashboard-bar">
         <span><Activity /> Cebu local time · Asia/Manila (UTC+8)</span>
-        <div className="actions"><a href={urls.home}>Public events</a><a className="button" href={urls.register}><UserPlus /> Register attendee</a></div>
+        <div className="actions">
+          <a className="button outline" href={previewUrl}><Eye aria-hidden="true" /> Preview public events</a>
+          <a className="button" href="#events"><UserPlus aria-hidden="true" /> Register attendee</a>
+        </div>
       </header>
       <main id="overview">
         <div className="spread overview"><Confetti /><div><p className="eyebrow accent">CEBU, PH</p><h1>Event overview</h1><p className="muted">Track registrations and check-ins across your events.</p></div>
@@ -87,7 +90,10 @@ export function Dashboard({ events, recent, arrivals, staffName, createUrl, team
           </article>
         </section>
         <section className="panel" id="events">
-          <div className="padded"><h2>Events</h2></div>
+          <div className="padded">
+            <h2>Events</h2>
+            <p className="staff-hint">Choose Register attendee beside an event to book a spot for a guest.</p>
+          </div>
           <div className="table-scroll" role="region" aria-label="Events table" tabIndex="0"><table>
             <thead><tr><th>Event</th><th>Status</th><th>Registered / capacity</th><th>Confirmed</th><th>Waitlisted</th><th>Cancelled</th><th>Checked in</th><th>No-shows</th><th>Actions</th></tr></thead>
             <tbody>{events.map((event) => <tr key={event.id}>
@@ -95,11 +101,11 @@ export function Dashboard({ events, recent, arrivals, staffName, createUrl, team
               <td><Tag status={event.status === "Published" && !event.spots ? "Full" : event.status} /></td>
               <td>{event.registered} / {event.capacity}</td>
               <td>{event.confirmed ?? 0}</td><td>{event.waitlisted ?? 0}</td><td>{event.cancelled ?? 0}</td>
-              <td>{event.checkedIn} / {event.registered}</td><td>{event.noShows ?? "?"}</td>
+              <td>{event.checkedIn} / {event.registered}</td><td>{event.noShows ?? <span aria-label="Available after the event starts">{"\u2014"}</span>}</td>
               <td><div className="staff-event-actions">
                 <a href={event.attendeesUrl}>Attendees</a>
-                {event.interestedUrl && <a className="button outline" href={event.interestedUrl}>Interested ({event.interestedCount})</a>}
                 <a href={event.checkInUrl}>Check in</a>
+                {event.registerUrl && <a href={event.registerUrl}>{event.spots ? "Register attendee" : "Add to waitlist"}</a>}
                 {event.editUrl && <a className="button outline" href={event.editUrl}>Edit</a>}
                 {event.hideUrl && ["published", "draft"].includes(event.visibility) && <form method="post" action={event.hideUrl}>
                   <Csrf />

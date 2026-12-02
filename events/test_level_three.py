@@ -45,7 +45,8 @@ class LevelThreeTests(TestCase):
         self.assertContains(client.get(check_in), "Open camera")
         for route, args in [
             ("event-create", []), ("event-edit", [self.event.pk]), ("event-delete", [self.event.pk]),
-            ("attendees", [self.event.pk]), ("attendees-csv", [self.event.pk]), ("staff-team", []), ("staff-audit", []),
+            ("attendees", [self.event.pk]), ("attendees-csv", [self.event.pk]), ("staff-team", []),
+            ("staff-audit", []), ("event-feed-preview", []),
         ]:
             self.assertEqual(client.get(reverse(route, args=args)).status_code, 403)
         self.assertEqual(client.get(reverse("admin:index")).status_code, 302)

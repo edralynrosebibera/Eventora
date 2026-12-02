@@ -1,4 +1,5 @@
 from django.db.models import Count, Q
+from django.urls import reverse
 from django.utils import timezone
 
 from ..models import Event, Registration
@@ -8,14 +9,17 @@ def published_events():
     return Event.objects.filter(status="published", ends_at__gt=timezone.now())
 
 
-def interest_count():
-    return Count("preferences", filter=Q(preferences__interested=True), distinct=True)
-
-
 def upcoming_events():
     return published_events().prefetch_related("photos").annotate(
         registered=Count("registrations", filter=Q(registrations__status__in=Registration.ATTENDING_STATUSES), distinct=True),
     )
+
+
+def published_event_posts():
+    return [
+        {**event_data(event), "detailsUrl": reverse("event-detail", args=[event.pk])}
+        for event in upcoming_events()
+    ]
 
 
 def event_data(event):
