@@ -72,8 +72,8 @@ The seed command creates these events on the current Cebu date and keeps existin
 
 | Local demo role | Username | Password on a fresh seed using `.env.example` |
 | --- | --- | --- |
-| Organizer | `demo-staff` | `Eventora-demo-2026!` |
-| Door staff | `demo-door` | `Eventora-door-demo-2026!` |
+| Organizer | `demo-staff` | `Eventora-3IgLUBHsHRpyIPmBr1hZLnG862sFm5ReNiM!7a` |
+| Door staff | `demo-door` | `Eventoradoordemo2026!` |
 
 The Organizer requires `DEMO_STAFF_PASSWORD` at seed time. The seed command creates the Door staff account when `DEMO_DOOR_PASSWORD` is set. The values in this table are local sample credentials. Use private passwords for the hosted reviewer accounts.
 
