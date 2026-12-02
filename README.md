@@ -1,167 +1,275 @@
 # Eventora
 
-Eventora is a free-event registration and QR check-in app built for the Intern Activity. This project implements **Level 1 (Core), Level 2 (Intermediate), and Level 3 (Advanced) features** using Django 5.2, SQLite or Supabase PostgreSQL, Django templates, React with plain CSS, and the Python qrcode library.
+Eventora is a free-event registration and QR check-in web app for Cebu. Attendees browse events, register, and retrieve their tickets without an account. Organizers manage events and registrations. Door staff use a dedicated check-in screen.
 
-[Open the Eventora reviewer demo on Render](https://eventora-w2u7.onrender.com/).
+**Intern Activity target: Level 3 (Advanced).** The repository implements Levels 1 and 2 and all six Level 3 feature areas. The [acceptance checklist](#acceptance-checklist) records the evidence for each check and identifies the remaining hands-on checks.
+
+| Reviewer resource | Link |
+| --- | --- |
+| Live attendee site | [Upcoming events on Render](https://eventora-w2u7.onrender.com/) |
+| Live staff access | [Staff sign-in](https://eventora-w2u7.onrender.com/staff/login/) |
+| Live ticket recovery | [Find your ticket](https://eventora-w2u7.onrender.com/tickets/find/) |
+| GitHub source for this submission | [Eventora on the feature/level-3 branch](https://github.com/edralynrosebibera/Eventora/tree/feature/level-3) |
+
+The hosted demo uses a separate staff password. Share it privately with the reviewer. The reproducible [local demo logins](#demo-events-and-logins) are listed below.
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Application and authentication | Python, Django 5.2, Django ORM, forms, sessions, and built-in password hashing |
+| Interface | React 19 with JSX and plain CSS, plus Django templates for ticket, lookup, and selected staff pages |
+| Frontend build | Node.js, npm, and esbuild |
+| Data | SQLite for local development and Supabase PostgreSQL for the hosted demo |
+| QR and media | Python `qrcode` for ticket images, jsQR for camera decoding, and Pillow for photo upload validation |
+| Email and hosting | Mailtrap Email Sandbox for test mail, Docker and Gunicorn on Render, with WhiteNoise serving static files |
+
+Times use **Cebu local time (Asia/Manila, UTC+8)** in the interface. Django stores timezone-aware timestamps, and the app formats event and check-in times with AM/PM.
 
 ## Run locally
 
-Use Python 3.10 or later and Node.js with npm. From the repository root, run these PowerShell commands.
+Use Git, Python 3.13, and Node.js 22 with npm to match the Docker environments. The commands below use PowerShell on Windows.
 
-```powershell
-py -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-Copy-Item .env.example .env
-npm.cmd ci
-npm.cmd run build
-```
+1. Clone the submission branch and install the backend and frontend dependencies.
 
-Set a unique `DJANGO_SECRET_KEY` in `.env`. Keep `.env` out of Git. Then run:
+   ```powershell
+   git clone --branch feature/level-3 https://github.com/edralynrosebibera/Eventora.git
+   cd Eventora
+   py -3.13 -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   npm.cmd ci
+   ```
 
-```powershell
-.venv\Scripts\python.exe manage.py migrate
-.venv\Scripts\python.exe manage.py seed_demo
-.venv\Scripts\python.exe manage.py runserver
-```
+2. For a fresh checkout, copy the example environment file. Open `.env` and replace `DJANGO_SECRET_KEY` with a unique local value. Leave `DATABASE_URL` blank to use SQLite.
 
-Open http://127.0.0.1:8000/. The seed command creates two published events on the current Cebu date. Cebu Dev Meetup 2026 has 30 spots. Cebu Web Workshop already has both spots filled. The command preserves existing demo events and their registrations. To demo again on another date, point `EVENTORA_DB_PATH` in `.env` to a fresh SQLite file and rerun migrate and seed, or update the event dates in Django admin.
+   ```powershell
+   Copy-Item .env.example .env
+   ```
 
-The demo staff username is `demo-staff`. The password is `Eventora-demo-2026!` when using the example settings. Django hashes it when creating the account. Staff can open **Staff events** for attendee lists and check-in or use **Create an event** to open the staff event form. Use **Add photo** to attach up to five optional event photos one at a time. From the staff events table, authorized staff can **Edit** an event and remove its photos, **Hide** or **Publish** it, or **Delete** it after confirming. Attendees can swipe through them in event details and on the registration screen. Local uploads are stored in the ignored media/ folder.
+   Use the existing `.env` if you already configured this checkout. The example file contains sample values. Keep real credentials in the ignored `.env` file or the host's secret environment.
 
-## Connect Supabase PostgreSQL
+3. Build the frontend, apply migrations, load the demo data, and start Django.
 
-In your Supabase project, open **Connect**, choose **Session pooler**, and copy the connection URI on port 5432. Set **DATABASE_URL** in your local .env to the complete URI with your database password. Percent-encode reserved characters in the password. Leave DATABASE_URL blank to keep using local SQLite.
+   ```powershell
+   npm.cmd run build
+   .\.venv\Scripts\python.exe manage.py migrate
+   .\.venv\Scripts\python.exe manage.py seed_demo
+   .\.venv\Scripts\python.exe manage.py runserver
+   ```
 
-Eventora connects through Django. For a project dedicated to Eventora, disable the Supabase Data API before creating Django tables so the app database is accessed only through the backend. Django continues to handle accounts and sessions. Event photos remain in local media storage.
+4. Open [the local event feed](http://127.0.0.1:8000/), [local staff sign-in](http://127.0.0.1:8000/staff/login/), or [local ticket lookup](http://127.0.0.1:8000/tickets/find/).
 
-From the project directory, install the PostgreSQL driver and set up the database.
+Run `npm.cmd run dev` in a second terminal while editing React or CSS. Django uses the generated files under `events/static/events/react/`.
 
-```powershell
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe manage.py migrate
-.venv\Scripts\python.exe manage.py seed_demo
-```
+### Demo events and logins
 
-Use seed_demo for a demo database. Set a unique DJANGO_SECRET_KEY and demo password before sharing a running instance. Restart Django after setting DATABASE_URL. Migrations create the schema in the selected database. Existing SQLite accounts, events, and tickets stay in the SQLite file unless transferred separately.
+| Seeded event | Venue | Capacity and initial state |
+| --- | --- | --- |
+| Cebu Dev Meetup 2026 | Ayala Center Cebu, Function Room 2 | 30 seats, open for registration |
+| Cebu Web Workshop | Cebu IT Park | 2 seats, both filled so reviewers can immediately try the waitlist |
 
-See [Supabase connection options](https://supabase.com/docs/guides/database/connecting-to-postgres).
+The seed command creates these events on the current Cebu date and keeps existing demo events, accounts, and tickets when rerun. For a fresh walkthrough on a later date, use a new SQLite file by setting `EVENTORA_DB_PATH` in `.env`, then migrate and seed again. An Organizer can also update event dates from **Edit**. Use an event whose start date is today in Cebu when testing check-in.
 
-## React screens
+| Local demo role | Username | Password on a fresh seed using `.env.example` |
+| --- | --- | --- |
+| Organizer | `demo-staff` | `Eventora-demo-2026!` |
+| Door staff | `demo-door` | `Eventora-door-demo-2026!` |
 
-Sign in at /staff/login/, register for an event from its details page, or open the staff dashboard at /staff/. The React screens use Django sessions, CSRF-protected forms, and current database records. The dashboard searches the 12 most recent registrations. Use an event's Attendees link to search its full guest list.
+The Organizer requires `DEMO_STAFF_PASSWORD` at seed time. The seed command creates the Door staff account when `DEMO_DOOR_PASSWORD` is set. The values in this table are local sample credentials. Use private passwords for the hosted reviewer accounts.
 
-Run npm.cmd run dev to rebuild React and CSS while editing the frontend.
+## Completed features
 
-| Folder | Files |
+### Level 1 · Core
+
+- **Event discovery.** Upcoming published events display their title, schedule, venue, and remaining capacity. **View details** opens the event preview with its description, photos if present, and registration action. Full events show **Full** and disable **Register**. Past events are filtered out.
+- **Registration.** The server requires a name, valid email address, and an 11-digit Philippine mobile number beginning with `09`. The form shows field errors. Django checks capacity and active duplicate email addresses when saving a registration.
+- **Tickets.** A confirmed ticket displays the event, schedule, venue, attendee name, ticket code, and QR image. The code can be copied. **Find ticket** requires the ticket code and registration email. A failed match displays **Ticket not found**.
+- **Staff sign-in and check-in.** Staff sign in with a username and password. The server protects staff routes. After choosing an event, staff can type or paste a ticket code. Each result includes text and a color. A successful check-in records the first arrival time and staff member.
+- **Attendee list.** Organizers can see names, emails, mobile numbers, codes, registration times, and check-in statuses for an event. The list shows registered versus capacity and checked in versus registered. It supports search by name or ticket code.
+
+### Level 2 · Intermediate
+
+- **Event management.** Organizers create, edit, publish, hide, and close events. The event form requires an end after the start and a capacity of at least one. The server also rejects a capacity below the confirmed and checked-in headcount.
+- **Waitlist.** A full event offers **Join waitlist**. The ticket page displays the guest's queue position and reference code. When capacity becomes available, an Organizer can promote the first entry. The same code then retrieves a confirmed QR ticket.
+- **Cancellation.** An attendee uses **Find ticket** and confirms **Cancel registration** in a popup. An Organizer can also cancel from the guest list. A confirmed cancellation frees a spot. Checked-in registrations are protected from cancellation.
+- **Dashboard and export.** The Organizer dashboard shows capacity, confirmed, waitlisted, cancelled, and checked-in counts. The no-show count represents confirmed guests who have yet to check in and appears once the event starts. The check-in counter updates after each scan. **Attendees → Export CSV** exports the selected event.
+- **Undo check-in.** In **Attendees**, an Organizer selects **Undo check-in** for a checked-in guest. The registration returns to Confirmed, and the same code can check in again. Eventora records who undid the check-in, when, and the original check-in time.
+
+### Level 3 · Advanced
+
+| Assignment area | Implementation |
 | --- | --- |
-| frontend/attendee and frontend/staff | React screens for each audience |
-| frontend/shared and frontend/css | Shared components and the attendee, staff, and shared stylesheets |
-| events/views and events/forms | Django views and forms grouped by audience |
-| events/templates/events | Attendee, staff, and shared Django templates |
-| events/static/events | Attendee assets and the stylesheet for server-rendered attendee pages |
+| 12 Camera QR scanning | **Open camera** decodes the ticket in the browser. The result is shown for about two seconds, then the scanner resumes. The ticket code field remains available for manual entry or a scanner that types the code. |
+| 13 Concurrent operations | Booking and check-in use database transactions. Only one request wins the last available spot or the first check-in for a ticket. A concurrent second scan sees the original check-in time. |
+| 14 Secure ticket codes | QR codes contain an `EVT-` prefix and 24 random hexadecimal characters, giving 96 bits of randomness. The code is unique in the database. Lookup and check-in are rate-limited. |
+| 15 Email confirmation | With sandbox SMTP enabled, registration and waitlist promotion send the ticket details, lookup link, and PNG QR attachment. A waitlist notification contains the reference code. |
+| 16 Roles and audit log | The Organizer manages events and staff. Door staff choose events and check in tickets. The audit log records who acted, what happened, and when. |
+| 17 HTTPS deployment | The live demo runs on Render with Supabase PostgreSQL. The public feed and staff sign-in are available over HTTPS for reviewer testing. |
 
-## Attendee registration
+**Additional workflows.** The Organizer's **Preview public events** shows the published attendee feed with a return link to the staff dashboard. The **Door check-in** card offers **Previous event** and **Next event** when multiple published or closed events have yet to end. It starts with today's events in Cebu when available. Attendees register and join waitlists through the public feed. Organizers can add up to five optional photos per event and remove uploaded photos from the event editor. Attendees can swipe through the photos in event details and on the registration form.
 
-Open the public event list to see upcoming events and remaining spots. Select an event to open its details, then choose **Register** or **Find ticket**. Registration and ticket lookup are available without an account.
+## Booking, security, and scan results
 
-Keep your ticket code and registration email to retrieve the QR ticket from any device. If an event is full, choose **Join waitlist**. The waitlist entry displays a position and reference code. After staff promote it, **Find ticket** shows the confirmed QR ticket. Attendees can cancel a confirmed ticket or waitlist entry after finding it.
+Confirmed and Checked in registrations count toward capacity. Waitlisted and Cancelled entries are outside the capacity count. An event supports one active registration per email address, ignoring casing. A cancelled registration allows that email to book again.
 
-## Staff event operations
+When booking on PostgreSQL, Django locks the event row before counting the occupied seats and saving the registration. The second concurrent request sees the committed count and either sees **Full** or follows the explicit waitlist flow. A conditional unique constraint on the event and lowercase email protects against competing active registrations. During check-in, the transaction locks the selected event and matching registration row before updating the ticket and saving its audit entry. After the first transaction commits, the second sees the Checked in status. SQLite uses immediate transactions to serialize writes for these local tests.
 
-Use **Create an event** or **Edit** to manage the schedule, capacity, and publication status. **Close event** removes the event from the public list and stops new registrations. In **Attendees**, use **Promote to confirmed** when a spot opens, **Cancel registration** for a guest who has not checked in, or **Undo check-in** to correct a scan. Use **Export CSV** to download all registrations for that event.
+The scanner checks the submitted code against the selected event and then examines ticket status. A first check-in requires a confirmed ticket and the event's start date in Cebu.
 
-The dashboard shows confirmed guests who have not arrived as no-shows only after the start time. The check-in screen updates its arrival count after each scan.
+| Ticket state or code | Counts toward capacity | Result on the staff check-in screen |
+| --- | --- | --- |
+| Confirmed, on the event day | Yes | Green **Checked in**, with the attendee name |
+| Checked in | Yes | Yellow **Already checked in**, with the first timestamp |
+| Waitlisted | No | Red **On waitlist — not confirmed** |
+| Cancelled | No | Red **Cancelled** |
+| Unknown or belongs to another event | — | Red **Invalid ticket** |
 
-## Data model and rules
+Django uses ORM queries and CSRF-protected forms. Passwords are stored as Django hashes. Ticket lookup verifies both the code and the email before granting ticket access in the browser session. It allows 12 attempts per IP in five minutes, and check-in allows 120 attempts per staff account per minute. The limits are stored in the database so they apply across workers. Limited requests return HTTP 429 and a `Retry-After` header.
 
-| Model | What it stores |
+## Data model
+
+The models live in [events/models.py](events/models.py). The [Django migrations](events/migrations/) define the schema, including the partial unique constraint. The local [seed command](events/management/commands/seed_demo.py) creates reviewer data.
+
+| Django model or table | Key fields | Purpose |
+| --- | --- | --- |
+| `Event` (`events_event`) | `id`, `title`, `description`, `venue`, `starts_at`, `ends_at`, `capacity`, `status` | Stores the event schedule, limit, and Draft, Published, or Closed state. |
+| `Registration` (`events_registration`) | `event_id`, `full_name`, `email`, `mobile`, unique `ticket_code`, `status`, `registered_at`, `checked_in_at`, `checked_in_by_id` | Stores each booking or waitlist entry and its check-in state. |
+| Django `User` and `Group` | Username, name, password hash, staff flag, group membership, permissions | Represent staff identity and the Organizer and Door staff roles. Public registration uses contact details. |
+| `AuditEntry` (`events_auditentry`) | `event_id`, `event_title`, `actor_id`, `actor_label`, `action`, `details`, `created_at` | Records event changes, cancellation, promotion, check-in, and undo. |
+| `CheckInUndo` (`events_checkinundo`) | `registration_id`, `undone_by_id`, `undone_at`, `original_checked_in_at` | Preserves the staff member and timestamps for each undo. |
+| `RequestThrottle` (`events_requestthrottle`) | HMAC-derived `key`, `window_start`, `attempts` | Stores per-requester rate-limit counters. |
+| `EventPhoto` (`events_eventphoto`) | `event_id`, `image` | Stores references to image files attached to an event. |
+| `EventPreference` (`events_eventpreference`) | `attendee_id`, `event_id`, `bookmarked`, `interested` | Retains data from earlier project versions. |
+
+## Deployment and configuration
+
+### Supabase PostgreSQL
+
+Use **Supabase → Connect → Session pooler** and copy the PostgreSQL URI on port 5432. Set `DATABASE_URL` in the local `.env` or Render environment. Percent-encode reserved characters in the password. For a dedicated Eventora project, turn off the Supabase Data API so attendee and staff data are accessed through Django. [Supabase connection options](https://supabase.com/docs/guides/database/connecting-to-postgres)
+
+Run `manage.py migrate --noinput` against the selected database before serving traffic. Use `manage.py seed_demo` to populate a fresh demo database. Existing SQLite records remain in their SQLite file when switching the connection. Moving those rows to PostgreSQL is a separate data migration.
+
+### Render
+
+Create a Render **Docker Web Service** from `feature/level-3`. The [Dockerfile](Dockerfile) builds the React assets, collects Django static files, and starts Gunicorn. Set the service environment as follows. [Render Docker deploy guide](https://render.com/docs/docker)
+
+| Setting | Hosted demo value |
 | --- | --- |
-| Event | Title, description, venue, start and end, capacity, and publication status |
-| Registration | Attendee contact details, unique QR ticket code, registration status and time, and the staff user and time of check-in |
-| Django User | Attendee or staff identity, hashed password, staff flag, and permissions |
-| AuditEntry | Event and check-in actions with the actor and Cebu timestamp |
-| RequestThrottle | Hashed requester key, request window, and attempt count |
-| CheckInUndo | Registration, staff user, undo time, and previous check-in time |
-| EventPreference | Bookmark and interest settings for an attendee and event |
+| `DJANGO_SECRET_KEY` | A newly generated secret stored in Render |
+| `DJANGO_DEBUG` | `0` |
+| `DJANGO_ALLOWED_HOSTS` | `eventora-w2u7.onrender.com`, or the assigned hostname for another service |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://eventora-w2u7.onrender.com`, or the exact HTTPS origin |
+| `DATABASE_URL` | The private Supabase PostgreSQL connection string |
+| `EVENTORA_ENFORCE_HTTPS` | `1` |
+| `EVENTORA_TRUST_HTTPS_PROXY` | `1` behind the trusted Render proxy that sets the forwarded protocol |
+| `EVENTORA_CLIENT_IP_HEADER` | Optional Django request metadata name for a trusted proxy header containing a single verified client IP. Ticket lookup uses `REMOTE_ADDR` by default. |
+| `EVENTORA_MEDIA_ROOT` | Optional writable location for an attached persistent volume |
 
-Django stores timezone-aware instants and displays them in Asia/Manila. Registration normalizes email and the database enforces one active registration per event and email, regardless of casing. Confirmed and checked-in registrations count toward capacity. Cancelled registrations release their seat and permit re-registration. SQLite uses immediate transactions. PostgreSQL locks the event row before checking registration capacity and the registration row before recording a check-in. Check-in is scoped to the selected event and a new check-in can only happen on the event's Cebu date. Ticket lookup requires both the code and the email before the browser session can display the ticket.
+For code updates, push to the linked branch. If auto-deploy is off, use **Manual Deploy → Deploy latest commit**. The **Deploys** page shows which commit is live. [Render deployment guide](https://render.com/docs/deploys)
+
+### Mailtrap Email Sandbox
+
+Open your sandbox's **Integration → SMTP** tab. Put the values below into the local `.env` for local testing or the Render **Environment** tab for the hosted demo. The sandbox inbox is where the reviewer can inspect both test messages and attachments. [Mailtrap setup](https://docs.mailtrap.io/email-sandbox/setup/sandbox-smtp-integration)
+
+| Setting | Sandbox value |
+| --- | --- |
+| `EVENTORA_TICKET_EMAIL_ENABLED` | `1` |
+| `EMAIL_BACKEND` | `django.core.mail.backends.smtp.EmailBackend` |
+| `EMAIL_HOST` | `sandbox.smtp.mailtrap.io` |
+| `EMAIL_PORT` | `2525` |
+| `EMAIL_USE_TLS` | `1` |
+| `EMAIL_HOST_USER` and `EMAIL_HOST_PASSWORD` | Private SMTP credentials from the Mailtrap sandbox |
+| `DEFAULT_FROM_EMAIL` | `tickets@eventora.example` or a sandbox test sender |
+
+Mailtrap supports port `2525`, which the hosted demo uses because Render Free restricts common SMTP ports. [Render Free service limits](https://render.com/docs/free) [Mailtrap SMTP settings](https://docs.mailtrap.io/email-sandbox/setup)
 
 ## Acceptance checklist
 
-Run the automated checks in a fresh PowerShell terminal with SQLite selected for that terminal:
+**Pass** records a verified result and names the evidence. **Pending** identifies a hands-on check still needed before the assignment can be recorded as fully passed.
+
+### Level 1 · Core
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Register for Cebu Dev Meetup 2026 on a phone-sized screen and get a QR ticket. | Pass | A phone-sized Chrome test completed registration and rendered the QR ticket. Django tests also verify the saved code and details. |
+| Scan the QR with a phone QR app and compare the code. | Pass | The phone camera displayed the decoded ticket number. A decoder check confirmed the QR payload matches the printed code. |
+| Refresh, then find the ticket again by code and email. | Pass | Django tests reopen the ticket and retrieve it by code and email using another session. |
+| Use a wrong code or wrong email and see **Ticket not found** without details. | Pass | Both mismatched combinations were rejected in Django tests. |
+| Register the same email twice for one event. | Pass | The second active booking was blocked, including an email with different casing. |
+| Submit a bad email and a 10-digit mobile number. | Pass | Both fields showed validation errors. |
+| Open the seeded full event and see **Full** with Register disabled. | Pass | Chrome verified **Full**, disabled **Register**, and **Join waitlist** on the seeded workshop. Django tests verify capacity and rejection of extra bookings. |
+| Open a staff page while signed out. | Pass | Django tests and the live Render smoke check verified the redirect to staff sign-in. |
+| Check in a valid ticket and see green **Checked in** with the guest name. | Pass | Tests assert success text, styling, attendee name, and saved staff and time. |
+| Repeat the scan and see yellow **Already checked in** with the first time. | Pass | Tests verify that a second attempt preserves the original timestamp. |
+| Enter a made-up code and a code for another event. | Pass | Both returned red **Invalid ticket**. |
+| Compare attendee registration and check-in totals. | Pass | Django tests compare the displayed totals with stored records. |
+
+### Level 2 · Intermediate
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Create a Draft event, then publish it and check the public feed. | Pass | Tests cover the draft, published, and closed states. |
+| Save an event whose end is before its start. | Pass | Django tests confirm the time validation and blocked save. |
+| Lower capacity below the registered headcount. | Pass | The server rejects the edit and displays an error. |
+| Fill an event, join the waitlist, and see the queue position. | Pass | Tests fill a one-seat event, check positions, and verify the confirmed-ticket QR is reserved for eligible registrations. |
+| Scan a waitlisted code. | Pass | The result is **On waitlist — not confirmed**. |
+| Cancel a confirmed registration and scan its code. | Pass | Tests verify that one spot becomes available and the scan reads **Cancelled**. |
+| Promote the first waitlisted attendee and check them in. | Pass | Tests verify queue order, the promoted QR ticket, and successful check-in. |
+| Try cancelling a checked-in registration. | Pass | Both the attendee and Organizer endpoints reject it. |
+| Undo a check-in, check in again, and verify the undo record. | Pass | Tests verify the Organizer, undo time, original check-in time, audit action, and successful rescan. |
+| Compare dashboard totals and open the exported attendee CSV in Excel. | Pending | Automated tests verified totals, CSV headers, and attendee rows. The Excel walkthrough is pending reconfirmation. |
+
+### Level 3 · Advanced
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Scan a QR from another phone with the staff camera and confirm it becomes ready again. | Pending | Simulated video in Chrome exercised the live scanner and its reset. A separate valid QR test verified the counter update. The two-phone walkthrough is pending. |
+| Attempt two bookings for the last seat at the same time. | Pass | Parallel requests against Supabase PostgreSQL and file-backed SQLite confirmed exactly one attendee. |
+| Scan the same valid code from two devices at the same time. | Pass | Parallel test clients against both databases got exactly one **Checked in** and one **Already checked in**. |
+| Submit sequential or edited codes. | Pass | Check-in tests rejected both. Separate assertions verified lookup and check-in rate limits. |
+| Receive registration and waitlist-promotion emails with a QR or link. | Pass | Both messages arrived in Mailtrap from Render. The confirmation showed a ticket lookup link and one attachment. Automated tests verified the QR PNG format for both. |
+| Try creating and editing events as Door staff and as Organizer. | Pass | Role tests verify that Door staff can check in, that create and edit URLs return HTTP 403, and that an Organizer can use the management forms. |
+| Open the deployed link on a phone over HTTPS and use the camera. | Pending | The live attendee and staff pages were verified over HTTPS. The hands-on phone camera check is pending. |
+
+### Run the automated checks
+
+Use a separate PowerShell terminal to select a temporary local SQLite database. The file-backed test database allows the concurrent-write tests to run.
 
 ```powershell
 $env:DATABASE_URL = ' '
 $env:EVENTORA_TEST_DB_PATH = Join-Path $env:TEMP ('eventora-tests-' + [guid]::NewGuid() + '.sqlite3')
-.venv\Scripts\python.exe manage.py test
+.\.venv\Scripts\python.exe manage.py test --noinput
+.\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
+npm.cmd run build
 ```
 
-| Level 1 acceptance check | Result |
+The suite covers 23 tests. See [Level 1 tests](events/tests.py), [Level 2 tests](events/test_level_two.py), and [Level 3 tests](events/test_level_three.py).
+
+## Reviewer walkthrough
+
+1. **Register on a phone.** Open Cebu Dev Meetup 2026 from the public feed, choose **Register**, and submit a fresh test email with a number such as `09171234567`. Show the QR, its printed code, and the ticket lookup form. Pick an event dated today in Cebu for the check-in part.
+2. **Check in at the door.** Sign in as staff in a second browser session and choose the same event. For the Level 3 phone check, display a fresh QR on one phone. On the staff phone, choose **Open camera**, allow access, and scan it. Show the green result with the attendee name, then wait about two seconds for **Ready for the next ticket**. Remove the QR from the frame briefly and scan it again for the yellow result with the first timestamp. Paste a made-up code for **Invalid ticket**.
+3. **Show capacity and waitlist.** Select a full upcoming event in the feed and join its waitlist with a fresh email. Show the queue position and paste its code into check-in to see the waitlist result. If the seeded workshop has ended, use a disposable one-seat event and book its first spot.
+4. **Free a spot and promote.** In the Organizer's **Attendees** page, cancel a confirmed ticket that has yet to check in. Promote the first waitlisted guest. Use the same ticket code and email in **Find ticket** to retrieve the new confirmed QR.
+5. **Show staff controls.** Display the attendee totals, CSV export, and audit log. Use **Undo check-in** on a test ticket, then check it in again. Open the Door staff account in a separate session and verify that check-in is available and direct create and edit URLs return HTTP 403.
+
+For the assignment's 3–5-minute video or live walkthrough, prioritize registration on a phone, the QR ticket, the three core check-in results, a full event, the waitlist, and a promotion.
+
+## Project layout
+
+| Path | Contents |
 | --- | --- |
-| Register for the meetup on a phone-sized screen and see a QR ticket | Registration and QR rendering pass in Django tests. Phone-sized browser verification pending. |
-| Scan the QR with a phone and compare the code | The rendered QR decoded to the displayed code in a software check. Physical phone scan pending. |
-| Refresh, then look up the ticket by code and email | Pass |
-| Wrong code or email shows “Ticket not found” without attendee details | Pass |
-| Duplicate email for one event is blocked | Pass |
-| Bad email and 10-digit mobile show field errors | Pass |
-| A full event displays “Full” and disables registration | Pass. Automated test covers a full event and the seed command populated the full workshop. |
-| Signed-out visitors are redirected to staff sign-in | Pass |
-| Valid code shows green “Checked in” with the attendee name | Pass |
-| Repeated code shows yellow “Already checked in” with the original time | Pass |
-| Unknown and other-event codes show “Invalid ticket” | Pass |
-| Attendee list shows correct registration and check-in totals | Pass |
-
-| Level 2 acceptance check | Result |
-| --- | --- |
-| Draft events are hidden and appear after publishing | Pass |
-| An end time before or equal to the start time is rejected | Pass |
-| Capacity cannot drop below the number registered | Pass |
-| A full event accepts waitlist entries and shows their position | Pass |
-| A waitlisted code reports an unconfirmed entry | Pass |
-| Cancelling frees a spot and a scan reports Cancelled | Pass |
-| Staff can promote the first person and their ticket checks in | Pass |
-| Attendees and staff cannot cancel a checked-in registration | Pass |
-| Undo records the staff member and time, and the ticket can check in again | Pass |
-| Dashboard totals match the attendee list and the event CSV contains the expected records | Pass in Django tests. Excel app walkthrough pending. |
-
-## Level 3 staff controls
-
-- **Organizer.** Create and edit events, access attendees and exports, promote guests, and manage staff roles and audit history. The seeded demo organizer uses the existing `demo-staff` username.
-- **Door staff.** Choose an event and scan or enter ticket codes. This role cannot open event management, attendee exports, staff management, or the audit log. To create the optional local demo account `demo-door`, set `DEMO_DOOR_PASSWORD` before running `seed_demo`.
-- **Camera.** On the check-in screen select **Open camera**. The result stays visible for about two seconds and the camera resumes scanning. Remove the current ticket from the frame before presenting it again. Typed and pasted codes use the same check-in rules.
-- **Concurrent requests.** PostgreSQL locks the event row before counting seats or changing a ticket, and SQLite uses immediate transactions. The conditional database constraint also blocks two active registrations with the same event and email.
-- **Ticket security.** Codes contain 96 random bits. Lookups are limited to 12 attempts per IP in five minutes and check-in to 120 attempts per staff account per minute. The limits are shared across app processes through the database.
-
-### Email sandbox
-
-Create a sandbox inbox and copy its SMTP settings into your local `.env`. Use `EVENTORA_TICKET_EMAIL_ENABLED=1`, `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, and set the host, port, username, password, and TLS option from the sandbox. Registration and promotion emails include the ticket code and a PNG QR. Waitlist entries receive a reference code while waiting. [Mailtrap sandbox SMTP setup](https://docs.mailtrap.io/email-sandbox/setup/sandbox-smtp-integration)
-
-### Public HTTPS deployment
-
-The Dockerfile builds React and serves Django through Gunicorn. On an HTTPS host such as Render, create a Docker web service from this repository and set the Supabase `DATABASE_URL` and a unique `DJANGO_SECRET_KEY` in its secret environment. Set `DJANGO_DEBUG=0`, `DJANGO_ALLOWED_HOSTS` to the assigned hostname, and `EVENTORA_ENFORCE_HTTPS=1`. Set `EVENTORA_TRUST_HTTPS_PROXY=1` only behind an ingress that sets the forwarded protocol. Set `EVENTORA_CLIENT_IP_HEADER` only when your ingress supplies a verified, single client IP. [Render web service guide](https://render.com/docs/web-services) [Django proxy settings](https://docs.djangoproject.com/en/5.2/ref/settings/#secure-proxy-ssl-header)
-
-Apply `python manage.py migrate --noinput` before connecting the reviewer site to the database. Use separate demo data and dedicated reviewer passwords. If the demo organizer was seeded with the local sample password, run `python manage.py changepassword demo-staff` against the reviewer database and share the new password privately. On Supabase, keep the Data API disabled for the Django schema. Mount persistent storage and set `EVENTORA_MEDIA_ROOT` to its writable path if you want event photo uploads to survive restarts. [Render persistent disks](https://render.com/docs/disks)
-
-For a free Render demo, use Mailtrap's sandbox port `2525` because Render blocks the standard SMTP ports on free web services. Event photos uploaded to the free web service's local filesystem may be lost on restart or redeploy. [Render free service limits](https://render.com/docs/free) [Mailtrap sandbox ports](https://docs.mailtrap.io/email-sandbox/setup)
-
-| Level 3 acceptance check | Result |
-| --- | --- |
-| Camera scans a QR and resets for the next scan | Pass with simulated video on the deployed site in Chrome. A local camera test also verified a valid QR updates the counter. Phone camera walkthrough pending. |
-| Two simultaneous bookings compete for the last seat | Pass on Supabase PostgreSQL and file-backed SQLite |
-| Two simultaneous scans use the same ticket | Pass on Supabase PostgreSQL and file-backed SQLite |
-| Sequential and edited codes are invalid, and both endpoints enforce rate limits | Pass |
-| Registration and promotion send the expected emails with QR attachments | Both emails arrived in Mailtrap from the live Render site. The confirmation displayed a ticket lookup link and one attachment. Automated tests verified a PNG QR attachment in both emails. |
-| Door staff can check in and Organizer can manage events and staff | Pass |
-| Reviewer can open the deployed HTTPS link and use their phone camera | The live feed, ticket lookup, organizer sign-in, and camera controls load over HTTPS. Phone camera walkthrough pending. |
-
-## Live demo walkthrough
-
-1. Open the event list with the browser's phone viewport enabled. Open Cebu Dev Meetup 2026 and register with a fresh email and a mobile such as `09171234567`.
-2. Show the ticket and scan the QR with another phone. Compare the decoded text to the displayed ticket code.
-3. In a second browser session, sign in as staff. Choose **Check in** for Cebu Dev Meetup 2026. Paste the decoded code and show the green result.
-4. Submit the same code again to show the yellow result and original time. Submit `EVT-000001` to show the red result.
-5. Open **Attendees** to show the totals and search by name or ticket code. Open the full Cebu Web Workshop and join its waitlist. In staff **Attendees**, cancel one example registration, then promote the first waitlisted guest. Look up their new QR ticket and try the scan, undo, and re-scan sequence.
+| [config/](config/) | Django settings, URL routes, and deployment entry points |
+| [events/models.py](events/models.py) and [events/migrations/](events/migrations/) | Database models and migration history |
+| [events/views/](events/views/) and [events/forms/](events/forms/) | Attendee and staff workflows and form validation |
+| [events/templates/](events/templates/) and [events/static/](events/static/) | Django pages, static images, and supporting scripts |
+| [frontend/attendee/](frontend/attendee/) and [frontend/staff/](frontend/staff/) | React screens and camera code |
+| [frontend/css/](frontend/css/) | Attendee, staff, and shared styles |
+| [.env.example](.env.example) | Sample configuration and demo account settings |
 
 ## Known limitations
 
-Camera access requires HTTPS or localhost and permission from the browser. A waitlist promotion is visible through ticket lookup as soon as it is saved. Ticket emails require SMTP credentials. If importing the CSV in Excel, set **Mobile** to the Text column type to retain the leading zero.
+- Camera scanning requires HTTPS or localhost and browser permission. If the camera is unavailable, staff can type or paste the code.
+- Render Free can take time to wake after inactivity. Its local filesystem is temporary, so uploaded event photo files can disappear after restarts or deployments. Supabase PostgreSQL keeps the database rows. A deployment with persistent media storage is needed to retain uploads. [Render Free service limits](https://render.com/docs/free)
+- Mailtrap Email Sandbox captures emails for testing. A live mail provider and sender setup would be required to deliver messages to recipients' actual inboxes.
+- To retain the leading zero in Philippine mobile numbers in Excel, import the CSV with **Data → From Text/CSV** and set **Mobile** to the Text data type.

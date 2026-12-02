@@ -10,7 +10,6 @@
 </head>
 <body>
   <div id="eventora-app" data-screen="{{ screen }}" data-csrf="{{ csrf_token }}"
-    {% if user.is_active and user.is_staff %}data-staff-session="true"{% endif %}
     data-event-image="{% static 'events/attendee/meetup-cover.png' %}"
     data-home="{% url 'event-list' %}" data-login="{% url 'staff-login' %}"
     data-register="{% url 'register' %}" data-lookup="{% url 'ticket-lookup' %}"

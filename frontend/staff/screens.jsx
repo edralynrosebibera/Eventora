@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Activity, CalendarDays, CheckCircle2, Clock3, Eye, LayoutDashboard, LogOut, ScanLine, Search, ShieldCheck, Ticket, UserPlus, UsersRound } from "lucide-react";
+import { Activity, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Eye, LayoutDashboard, LogOut, ScanLine, Search, ShieldCheck, Ticket, UsersRound } from "lucide-react";
 import { urls, localDate, localTime } from "../shared/runtime";
 import { AuthLayout, Brand, Confetti, Csrf, Errors, EventDetails, Field, FormTitle, schedule, Submit, Tag } from "../shared/ui";
 
@@ -35,9 +35,12 @@ function Metric({ label, value, note, icon: Icon }) {
 
 export function Dashboard({ events, recent, arrivals, staffName, createUrl, teamUrl, auditUrl, previewUrl }) {
   const [query, setQuery] = useState("");
+  const [doorIndex, setDoorIndex] = useState(0);
   const term = query.trim().toLowerCase();
   const matching = recent.filter((row) => [row.name, row.code].some((value) => value.toLowerCase().includes(term)));
-  const door = events.find((event) => event.doorToday && event.status === "Published");
+  const doorEvents = events.filter((event) => event.doorAvailable)
+    .sort((first, second) => Number(second.doorToday) - Number(first.doorToday));
+  const door = doorEvents[doorIndex];
   const totals = events.reduce((sum, event) => ({
     registered: sum.registered + event.registered, arrivals: sum.arrivals + event.checkedIn,
     spots: sum.spots + (event.status === "Published" && new Date(event.endsAt) > new Date() ? event.spots : 0),
@@ -59,10 +62,7 @@ export function Dashboard({ events, recent, arrivals, staffName, createUrl, team
     <div className="workspace">
       <header className="dashboard-bar">
         <span><Activity /> Cebu local time · Asia/Manila (UTC+8)</span>
-        <div className="actions">
-          <a className="button outline" href={previewUrl}><Eye aria-hidden="true" /> Preview public events</a>
-          <a className="button" href="#events"><UserPlus aria-hidden="true" /> Register attendee</a>
-        </div>
+        <a className="button outline" href={previewUrl}><Eye aria-hidden="true" /> Preview public events</a>
       </header>
       <main id="overview">
         <div className="spread overview"><Confetti /><div><p className="eyebrow accent">CEBU, PH</p><h1>Event overview</h1><p className="muted">Track registrations and check-ins across your events.</p></div>
@@ -76,12 +76,23 @@ export function Dashboard({ events, recent, arrivals, staffName, createUrl, team
         </section>
         <section className="door-grid" id="check-in" aria-label="Door check-in">
           <article className="panel padded">
-            <div className="spread"><div><p className="eyebrow accent">DOOR CHECK-IN</p><h2>{door?.title || "No published event today"}</h2></div>
-              {door && <a className="button outline" href={door.checkInUrl}><ScanLine /> Check in</a>}
+            <div className="spread"><div><p className="eyebrow accent">DOOR CHECK-IN</p><h2 aria-live="polite">{door?.title || "No events available for check-in"}</h2></div>
+              {door && <a className="button outline" href={door.checkInUrl}><ScanLine aria-hidden="true" /> Check in</a>}
             </div>
             {door && <><EventDetails event={door} /><div className="arrivals"><div className="spread"><div><p className="muted">Guest arrivals</p><strong>{door.checkedIn}</strong> / {door.registered} registered</div><span className="accent">{percent}% checked in</span></div>
               <progress value={percent} max="100" aria-label="Percentage of registered guests checked in" />
             </div></>}
+            {doorEvents.length > 1 && <nav className="spread door-event-navigation" aria-label="Browse check-in events">
+              <span className="muted">Event {doorIndex + 1} of {doorEvents.length}</span>
+              <div className="actions">
+                <button className="button outline" type="button" disabled={doorIndex === 0} onClick={() => setDoorIndex(doorIndex - 1)}>
+                  <ChevronLeft aria-hidden="true" /> Previous event
+                </button>
+                <button className="button outline" type="button" disabled={doorIndex === doorEvents.length - 1} onClick={() => setDoorIndex(doorIndex + 1)}>
+                  Next event <ChevronRight aria-hidden="true" />
+                </button>
+              </div>
+            </nav>}
           </article>
           <article className="panel padded">
             <div className="spread"><h2>Latest check-ins</h2><span className="symbol"><Activity /></span></div>
@@ -90,10 +101,7 @@ export function Dashboard({ events, recent, arrivals, staffName, createUrl, team
           </article>
         </section>
         <section className="panel" id="events">
-          <div className="padded">
-            <h2>Events</h2>
-            <p className="staff-hint">Choose Register attendee beside an event to book a spot for a guest.</p>
-          </div>
+          <div className="padded"><h2>Events</h2></div>
           <div className="table-scroll" role="region" aria-label="Events table" tabIndex="0"><table>
             <thead><tr><th>Event</th><th>Status</th><th>Registered / capacity</th><th>Confirmed</th><th>Waitlisted</th><th>Cancelled</th><th>Checked in</th><th>No-shows</th><th>Actions</th></tr></thead>
             <tbody>{events.map((event) => <tr key={event.id}>
@@ -105,7 +113,6 @@ export function Dashboard({ events, recent, arrivals, staffName, createUrl, team
               <td><div className="staff-event-actions">
                 <a href={event.attendeesUrl}>Attendees</a>
                 <a href={event.checkInUrl}>Check in</a>
-                {event.registerUrl && <a href={event.registerUrl}>{event.spots ? "Register attendee" : "Add to waitlist"}</a>}
                 {event.editUrl && <a className="button outline" href={event.editUrl}>Edit</a>}
                 {event.hideUrl && ["published", "draft"].includes(event.visibility) && <form method="post" action={event.hideUrl}>
                   <Csrf />

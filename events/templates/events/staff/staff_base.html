@@ -28,7 +28,10 @@
     </div>
   </aside>
   <div class="workspace">
-    <header class="dashboard-bar"><span>Cebu local time · Asia/Manila (UTC+8)</span><a href="{% url 'event-list' %}">Event feed</a></header>
+    <header class="dashboard-bar">
+      <span>Cebu local time · Asia/Manila (UTC+8)</span>
+      {% block staff_header_actions %}<a href="{% url 'event-list' %}">Event feed</a>{% endblock %}
+    </header>
     <main class="staff-page">
       {% include "events/shared/feedback.html" %}
       {% block content %}{% endblock %}

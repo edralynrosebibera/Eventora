@@ -86,7 +86,9 @@ class LevelOneTests(TestCase):
         self.client.force_login(self.staff)
         check_in_page = self.client.get(check_in)
         self.assertContains(check_in_page, "Choose event")
+        self.assertNotContains(check_in_page, "Event feed")
         self.assertContains(check_in_page, reverse("check-in", args=[self.other.pk]))
+        self.assertContains(check_in_page, "data-camera-notification")
         self.assertContains(self.client.get(attendees), "Not checked in")
         for code in ("EVT-000001", other_ticket):
             invalid = self.client.post(check_in, {"ticket_code": code})
@@ -95,6 +97,7 @@ class LevelOneTests(TestCase):
         response = self.client.post(check_in, {"ticket_code": registration.ticket_code})
         self.assertContains(response, 'class="result narrow success"')
         self.assertContains(response, "Alex Reyes")
+        self.assertContains(response, "data-next-manual-attendee")
         registration.refresh_from_db()
         original_time = registration.checked_in_at
         self.assertEqual(registration.checked_in_by, self.staff)
@@ -145,6 +148,18 @@ class LevelOneTests(TestCase):
         self.staff.set_password("example-test-password")
         self.staff.save()
         self.register()
+        event_dates = [
+            ("Tomorrow's closed event", "closed", self.event.starts_at + timedelta(days=1)),
+            ("Unpublished meetup", "draft", self.event.starts_at + timedelta(days=1)),
+            ("Past meetup", "published", self.event.starts_at - timedelta(days=2)),
+        ]
+        additional_events = {
+            title: Event.objects.create(
+                title=title, venue="Cebu", description="Test event", capacity=5,
+                starts_at=start, ends_at=start + timedelta(hours=2), status=status,
+            )
+            for title, status, start in event_dates
+        }
         login = reverse("staff-login")
         dashboard = reverse("staff-events")
         self.assertContains(self.client.get(login), 'data-screen="login"')
@@ -161,13 +176,14 @@ class LevelOneTests(TestCase):
         self.assertEqual(event["registered"], 1)
         self.assertEqual(event["checkedIn"], 0)
         self.assertNotIn("interestedUrl", event)
+        self.assertTrue(all("registerUrl" not in item for item in events))
         self.assertEqual(response.context["props"]["previewUrl"], reverse("event-feed-preview"))
-        staff_register = self.client.get(event["registerUrl"])
-        self.assertEqual(staff_register.context["props"]["event"]["id"], self.event.pk)
-        self.assertContains(staff_register, 'data-staff-session="true"')
-        another_attendee = {**self.details, "event": self.event.pk, "email": "guest@example.com"}
-        self.assertRedirects(self.client.post(event["registerUrl"], another_attendee), reverse("ticket"))
-        self.assertContains(self.client.get(reverse("ticket")), "Back to staff dashboard")
+        self.assertEqual(
+            {item["id"] for item in events if item["doorAvailable"]},
+            {self.event.pk, self.other.pk, additional_events["Tomorrow's closed event"].pk},
+        )
+        self.assertTrue(event["doorToday"])
+        self.assertNotContains(self.client.get(reverse("ticket")), "Back to staff dashboard")
         self.assertEqual(response.context["props"]["recent"][0]["name"], "Alex Reyes")
 
     def test_public_event_list_shows_upcoming_events_and_remaining_capacity(self):
@@ -189,16 +205,18 @@ class LevelOneTests(TestCase):
         self.assertNotIn(draft.pk, posts)
         self.assertContains(response, reverse("event-detail", args=[self.event.pk]))
         self.assertNotContains(response, "/account/login/")
-        self.assertNotContains(response, "data-staff-session")
         preview_url = reverse("event-feed-preview")
         self.assertRedirects(Client().get(preview_url), reverse("staff-login") + "?next=" + preview_url)
         self.client.force_login(self.staff)
-        self.assertContains(self.client.get(reverse("event-list")), 'data-staff-session="true"')
+        staff_feed = self.client.get(reverse("event-list"))
+        self.assertFalse(staff_feed.context["props"].get("preview"))
+        self.assertNotContains(staff_feed, "data-staff-session")
         preview = self.client.get(preview_url)
         self.assertTrue(preview.context["props"]["preview"])
         self.assertEqual(preview.context["props"]["posts"], response.context["props"]["posts"])
         lookup = self.client.get(reverse("ticket-lookup"))
         self.assertNotContains(lookup, reverse("staff-login"))
+        self.assertNotContains(lookup, "Back to staff dashboard")
 
     def test_seeded_staff_login_and_attendee_access_boundary(self):
         password = "test-only-demo-password"

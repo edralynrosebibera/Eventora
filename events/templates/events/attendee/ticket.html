@@ -12,10 +12,7 @@
   <header class="feed-header">
     <div class="feed-header-inner">
       <a class="brand" href="{% url 'event-list' %}"><span class="brand-icon" aria-hidden="true">✓</span><span>Eventora</span></a>
-      <nav class="actions" aria-label="Ticket navigation">
-        {% include "events/shared/staff_dashboard_link.html" %}
-        <a class="button outline" href="{% url 'ticket-lookup' %}">Find a ticket</a>
-      </nav>
+      <a class="button outline" href="{% url 'ticket-lookup' %}">Find a ticket</a>
     </div>
   </header>
 
