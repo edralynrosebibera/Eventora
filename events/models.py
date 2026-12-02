@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.urls import reverse
 
 
 class Event(models.Model):
@@ -103,6 +104,9 @@ class EventPhoto(models.Model):
 
     class Meta:
         ordering = ["pk"]
+
+    def get_absolute_url(self):
+        return reverse("event-photo", args=[self.image.name.rsplit("/", 1)[-1]])
 
 
 class AuditEntry(models.Model):

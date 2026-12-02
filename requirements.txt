@@ -4,6 +4,8 @@ qrcode>=8,<9
 tzdata
 Pillow>=11,<13
 dj-database-url>=2.3,<4
+django-storages>=1.14.6,<2
+boto3>=1.36,<2
 psycopg[binary]>=3.2,<4
 whitenoise>=6.9,<7
 gunicorn>=23,<27

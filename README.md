@@ -169,6 +169,20 @@ For code updates, push to the linked branch. If auto-deploy is off, use **Manual
 
 After deploying, use `https://eventora-w2u7.onrender.com/health/` for external uptime monitoring. It returns HTTP `200` and `OK` when Django is responding, without querying Supabase. Render Free spins down after 15 minutes without inbound traffic. An external HTTPS monitor that requests the endpoint every 5 minutes can help avoid idle spin-down while the monitor is running. [Render Free service limits](https://render.com/docs/free) [External monitoring guide](https://render.com/docs/uptime-best-practices#set-up-an-external-monitoring-probe)
 
+### Persistent event photos
+
+In Supabase, open **Storage**, create a private bucket named `eventora-photos`, then open **Storage → S3** and enable S3 access if prompted. Generate an S3 access key pair and copy the endpoint and region shown there. Set all five variables together in **Render → Eventora → Environment**. Copy the secret directly into Render's environment settings. [Supabase S3 setup](https://supabase.com/docs/guides/storage/s3/authentication)
+
+| Environment variable | Value |
+| --- | --- |
+| `SUPABASE_STORAGE_BUCKET` | `eventora-photos` |
+| `SUPABASE_STORAGE_S3_ENDPOINT` | The Supabase S3 HTTPS endpoint ending in `/storage/v1/s3` |
+| `SUPABASE_STORAGE_S3_REGION` | The region shown in the S3 settings |
+| `SUPABASE_STORAGE_S3_ACCESS_KEY_ID` | The generated S3 access key ID |
+| `SUPABASE_STORAGE_S3_SECRET_ACCESS_KEY` | The generated S3 secret access key |
+
+With the variables set, Django saves new event photos to Supabase Storage and serves them through the existing event photo URLs. Local development uses `media/` when the variables are blank. To preserve existing files that you still have, copy each file to the bucket with its existing `event-photos/<filename>` path. For files lost on Render, remove the missing photo entries in **Staff → Events → Edit** and upload your originals again.
+
 ### Mailtrap Email Sandbox
 
 Open your sandbox's **Integration → SMTP** tab. Put the values below into the local `.env` for local testing or the Render **Environment** tab for the hosted demo. The sandbox inbox is where the reviewer can inspect both test messages and attachments. [Mailtrap setup](https://docs.mailtrap.io/email-sandbox/setup/sandbox-smtp-integration)
@@ -272,6 +286,6 @@ For the assignment's 3–5-minute video or live walkthrough, prioritize registra
 ## Known limitations
 
 - Camera scanning requires HTTPS or localhost and browser permission. If the camera is unavailable, staff can type or paste the code.
-- Render Free can take time to wake after inactivity. Its local filesystem is temporary, so uploaded event photo files can disappear after restarts or deployments. Supabase PostgreSQL keeps the database rows. A deployment with persistent media storage is needed to retain uploads. [Render Free service limits](https://render.com/docs/free)
+- Render Free can take time to wake after inactivity. Configure Supabase Storage to retain event photo uploads through restarts and deployments. [Render Free service limits](https://render.com/docs/free)
 - Mailtrap Email Sandbox captures emails for testing. A live mail provider and sender setup would be required to deliver messages to recipients' actual inboxes.
 - To retain the leading zero in Philippine mobile numbers in Excel, import the CSV with **Data → From Text/CSV** and set **Mobile** to the Text data type.

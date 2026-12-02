@@ -156,6 +156,43 @@ LOGOUT_REDIRECT_URL = 'event-list'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = Path(os.getenv("EVENTORA_MEDIA_ROOT") or BASE_DIR / "media")
 
+supabase_storage_env = {
+    "endpoint_url": "SUPABASE_STORAGE_S3_ENDPOINT",
+    "region_name": "SUPABASE_STORAGE_S3_REGION",
+    "bucket_name": "SUPABASE_STORAGE_BUCKET",
+    "access_key": "SUPABASE_STORAGE_S3_ACCESS_KEY_ID",
+    "secret_key": "SUPABASE_STORAGE_S3_SECRET_ACCESS_KEY",
+}
+supabase_storage_options = {
+    option: os.getenv(variable, "").strip()
+    for option, variable in supabase_storage_env.items()
+}
+if any(supabase_storage_options.values()):
+    missing = [
+        variable for option, variable in supabase_storage_env.items()
+        if not supabase_storage_options[option]
+    ]
+    if missing:
+        raise ImproperlyConfigured("Missing Supabase Storage settings: " + ", ".join(missing))
+
+    from botocore.config import Config
+
+    STORAGES = {
+        "default": {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                **supabase_storage_options,
+                "client_config": Config(
+                    signature_version="s3v4",
+                    s3={"addressing_style": "path"},
+                    request_checksum_calculation="when_required",
+                    response_checksum_validation="when_required",
+                ),
+            },
+        },
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+
 EVENTORA_TICKET_EMAIL_ENABLED = os.getenv("EVENTORA_TICKET_EMAIL_ENABLED") == "1"
 EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
 EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")

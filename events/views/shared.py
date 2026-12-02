@@ -1,5 +1,6 @@
 from django.db.models import Count, Q
 from django.http import HttpResponse
+from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -32,9 +33,13 @@ def published_event_posts():
 
 
 def event_data(event):
+    photo_urls = [photo.get_absolute_url() for photo in event.photos.all()]
+    if not photo_urls and event.title == "Cebu Dev Meetup 2026":
+        photo_urls.append(static("events/attendee/meetup-cover.png"))
+
     return {
         "id": event.pk, "title": event.title, "venue": event.venue, "description": event.description,
-        "photoUrls": [photo.image.url for photo in event.photos.all()],
+        "photoUrls": photo_urls,
         "startsAt": event.starts_at.isoformat(), "endsAt": event.ends_at.isoformat(),
         "capacity": event.capacity, "status": event.get_status_display(),
         "registered": event.registered, "spots": max(0, event.capacity - event.registered),

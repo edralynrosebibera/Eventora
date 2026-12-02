@@ -33,7 +33,7 @@
         {% for photo in form.existing_photos %}
           {% with photo_id=photo.pk|stringformat:"s" %}
           <label class="photo-item saved-photo">
-            <img src="{{ photo.image.url }}" alt="Current photo {{ forloop.counter }}">
+            <img src="{{ photo.get_absolute_url }}" alt="Current photo {{ forloop.counter }}">
             <span><input type="checkbox" name="remove_photos" value="{{ photo_id }}" data-remove-photo{% if photo_id in form.remove_photos.value %} checked{% endif %}> Remove photo {{ forloop.counter }}</span>
           </label>
           {% endwith %}

@@ -327,12 +327,24 @@ class LevelOneTests(TestCase):
             self.assertEqual(len(images), 2)
             for photo in images:
                 self.assertTrue(photo.image.storage.exists(photo.image.name))
-            urls = [photo.image.url for photo in images]
+            urls = [photo.get_absolute_url() for photo in images]
             feed = self.client.get(reverse("event-list"))
             post = next(post for post in feed.context["props"]["posts"] if post["id"] == event.pk)
             self.assertEqual(post["photoUrls"], urls)
             registration = self.client.get(reverse("register"), {"event": event.pk})
             self.assertEqual(registration.context["props"]["event"]["photoUrls"], urls)
+            visitor = Client()
+            response = visitor.get(urls[0])
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(b"".join(response.streaming_content), buffer.getvalue())
+            event.status = "draft"
+            event.save(update_fields=["status"])
+            self.assertEqual(visitor.get(urls[0]).status_code, 404)
+            response = self.client.get(urls[0])
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(b"".join(response.streaming_content), buffer.getvalue())
+            images[0].image.storage.delete(images[0].image.name)
+            self.assertEqual(self.client.get(urls[0]).status_code, 404)
 
     def test_staff_can_replace_saved_photos_up_to_the_total_limit(self):
         self.staff.user_permissions.add(Permission.objects.get(

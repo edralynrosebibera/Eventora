@@ -1,16 +1,15 @@
 import React, { useRef, useState } from "react";
 import { CalendarDays } from "lucide-react";
-import { urls } from "../shared/runtime";
 
 function GalleryPhoto({ photo, alt, eager }) {
-  const [source, setSource] = useState(photo);
-  if (!source) return <div className="gallery-placeholder"><CalendarDays aria-hidden="true" /><span>Photo unavailable</span></div>;
-  return <img src={source} alt={source === urls.eventImage ? "" : alt} width="1200" height="800"
-    loading={eager ? undefined : "lazy"} onError={() => setSource(source === urls.eventImage ? null : urls.eventImage)} />;
+  const [failed, setFailed] = useState(false);
+  if (!photo || failed) return <div className="gallery-placeholder"><CalendarDays aria-hidden="true" /><span>{failed ? "Photo unavailable" : "No photos for this event"}</span></div>;
+  return <img src={photo} alt={alt} width="1200" height="800"
+    loading={eager ? undefined : "lazy"} onError={() => setFailed(true)} />;
 }
 
 export function EventGallery({ event }) {
-  const photos = event.photoUrls?.length ? event.photoUrls : [urls.eventImage];
+  const photos = event.photoUrls?.length ? event.photoUrls : [null];
   const track = useRef(null);
   const [index, setIndex] = useState(0);
 
