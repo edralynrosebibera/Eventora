@@ -63,6 +63,7 @@ def staff_events(request):
         checked_in=Count("registrations", filter=Q(registrations__status=Registration.Status.CHECKED_IN), distinct=True),
     )
     now = timezone.now()
+    today = timezone.localdate(now)
     recent = Registration.objects.select_related("event")
     can_edit = request.user.has_perm("events.change_event")
     can_delete = request.user.has_perm("events.delete_event")
@@ -82,13 +83,10 @@ def staff_events(request):
                 **event_data(event), "checkedIn": event.checked_in,
                 "confirmed": event.confirmed, "waitlisted": event.waitlisted, "cancelled": event.cancelled,
                 "noShows": event.confirmed if now >= event.starts_at else None,
-                "doorToday": timezone.localdate(event.starts_at) == timezone.localdate(),
+                "doorToday": timezone.localdate(event.starts_at) == today,
+                "doorAvailable": event.status in {"published", "closed"} and event.ends_at > now,
                 "checkInUrl": reverse("check-in", args=[event.pk]),
                 "attendeesUrl": reverse("attendees", args=[event.pk]),
-                "registerUrl": (
-                    f'{reverse("register")}?event={event.pk}'
-                    if event.status == "published" and event.ends_at > now else ""
-                ),
                 "editUrl": reverse("event-edit", args=[event.pk]) if can_edit else "",
                 "hideUrl": reverse("event-visibility", args=[event.pk]) if can_edit else "",
                 "visibility": event.status,

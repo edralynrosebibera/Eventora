@@ -24,6 +24,8 @@
 .door-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: .75rem; }
 .door-grid h2 { margin-top: .35rem; }
 .door-grid .muted { margin-top: .5rem; }
+.door-event-navigation { margin-top: .9rem; font-size: .85rem; }
+.door-event-navigation .actions { gap: .5rem; }
 .arrivals { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--border); font-size: .875rem; }
 progress { display: block; width: 100%; height: .65rem; margin-top: .75rem; accent-color: var(--primary); }
 .activity-list { padding: 0; list-style: none; font-size: .875rem; }
@@ -122,7 +124,9 @@ th small { display: block; margin-top: .35rem; font-weight: 400; }
 .staff-event-options a { display: grid; gap: .15rem; padding: .6rem; border-radius: .35rem; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
 .staff-event-options a:hover, .staff-event-options a[aria-current="page"] { background: var(--soft); }
 .check-in-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
-.check-in-card .result { margin-bottom: 0; padding: .8rem 1rem; }
+.check-in-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-block: .85rem; }
+.check-in-feedback[hidden], .check-in-feedback [hidden] { display: none; }
+.check-in-card .check-in-feedback .result { flex: 1; min-width: 10rem; margin: 0; padding: .8rem 1rem; overflow-wrap: anywhere; }
 .check-in-card .result strong { display: block; margin-bottom: .15rem; font-size: 1.1rem; }
 .staff-attendee-table td { overflow-wrap: anywhere; }
 @media (max-width: 520px) {
@@ -138,3 +142,16 @@ th small { display: block; margin-top: .35rem; font-weight: 400; }
 .camera-controls[hidden], .camera-controls [hidden] { display: none; }
 .camera-controls video { display: block; width: min(100%, 28rem); max-height: 65vh; border-radius: .6rem; background: #152520; }
 .camera-controls p:empty { display: none; }
+.camera-notification {
+  position: fixed;
+  z-index: 5;
+  inset-inline-end: 1rem;
+  inset-block-end: max(1rem, env(safe-area-inset-bottom));
+  width: min(100% - 2rem, 28rem);
+  margin: 0;
+  padding: .65rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: white;
+  box-shadow: 0 8px 28px #15252030;
+}

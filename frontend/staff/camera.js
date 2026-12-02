@@ -9,9 +9,12 @@ function setupScanner(panel) {
   const open = panel.querySelector("[data-start-camera]");
   const stop = panel.querySelector("[data-stop-camera]");
   const status = panel.querySelector("[data-camera-status]");
+  const notification = panel.querySelector("[data-camera-notification]");
+  const next = panel.querySelector("[data-next-camera-attendee]");
   const resultBox = panel.querySelector("[data-camera-result]");
   const counter = document.querySelector("[data-check-in-total]");
   const manualResult = document.querySelector("[data-manual-result]");
+  const manualNext = manualResult?.querySelector("[data-next-manual-attendee]");
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d", { willReadFrequently: true });
   let stream;
@@ -33,9 +36,17 @@ function setupScanner(panel) {
     video.hidden = true;
     stop.hidden = true;
     open.disabled = false;
-    resultBox.hidden = true;
+    notification.hidden = true;
     lastCode = null;
     status.textContent = "";
+  }
+
+  function resumeScanning() {
+    clearTimeout(resetTimer);
+    if (document.activeElement === next) stop.focus({ preventScroll: true });
+    notification.hidden = true;
+    status.textContent = "Ready for the next ticket.";
+    frame = requestAnimationFrame(scan);
   }
 
   async function checkCode(code, scanGeneration) {
@@ -46,6 +57,7 @@ function setupScanner(panel) {
       const response = await fetch(form.action, {
         method: "POST", body: data, headers: { Accept: "application/json" }, signal: request.signal,
       });
+      if (generation !== scanGeneration) return;
       if (response.redirected) {
         stopCamera();
         status.textContent = "Your session ended. Reload to sign in again.";
@@ -57,9 +69,9 @@ function setupScanner(panel) {
       title.textContent = outcome.result;
       const detail = document.createElement("div");
       detail.textContent = outcome.attendee || (outcome.firstCheckIn ? "First check-in: " + outcome.firstCheckIn + " Cebu time" : "");
+      notification.hidden = false;
+      resultBox.className = "result " + outcome.tone;
       resultBox.replaceChildren(title, ...(detail.textContent ? [detail] : []));
-      resultBox.className = "result narrow " + outcome.tone;
-      resultBox.hidden = false;
       if (manualResult) manualResult.hidden = true;
       counter.textContent = outcome.checkedIn + " / " + outcome.registered + " checked in";
       status.textContent = "";
@@ -68,11 +80,7 @@ function setupScanner(panel) {
       status.textContent = "Could not check in by camera. Try entering the code manually.";
     }
     if (generation !== scanGeneration) return;
-    resetTimer = window.setTimeout(() => {
-      resultBox.hidden = true;
-      status.textContent = "Ready for the next ticket.";
-      frame = requestAnimationFrame(scan);
-    }, 2000);
+    resetTimer = window.setTimeout(resumeScanning, 2000);
   }
 
   function scan(now) {
@@ -127,6 +135,14 @@ function setupScanner(panel) {
       status.textContent = "Camera unavailable. Check browser permissions or enter the code manually.";
     }
   });
+  if (manualNext) {
+    manualNext.hidden = false;
+    manualNext.addEventListener("click", () => {
+      manualResult.hidden = true;
+      form.elements.namedItem("ticket_code").focus();
+    });
+  }
+  next.addEventListener("click", resumeScanning);
   stop.addEventListener("click", stopCamera);
   window.addEventListener("pagehide", stopCamera);
   panel.hidden = false;
