@@ -167,6 +167,8 @@ Create a Render **Docker Web Service** from `feature/level-3`. The [Dockerfile](
 
 For code updates, push to the linked branch. If auto-deploy is off, use **Manual Deploy → Deploy latest commit**. The **Deploys** page shows which commit is live. [Render deployment guide](https://render.com/docs/deploys)
 
+After deploying, use `https://eventora-w2u7.onrender.com/health/` for external uptime monitoring. It returns HTTP `200` and `OK` when Django is responding, without querying Supabase. Render Free spins down after 15 minutes without inbound traffic. An external HTTPS monitor that requests the endpoint every 5 minutes can help avoid idle spin-down while the monitor is running. [Render Free service limits](https://render.com/docs/free) [External monitoring guide](https://render.com/docs/uptime-best-practices#set-up-an-external-monitoring-probe)
+
 ### Mailtrap Email Sandbox
 
 Open your sandbox's **Integration → SMTP** tab. Put the values below into the local `.env` for local testing or the Render **Environment** tab for the hosted demo. The sandbox inbox is where the reviewer can inspect both test messages and attachments. [Mailtrap setup](https://docs.mailtrap.io/email-sandbox/setup/sandbox-smtp-integration)

@@ -2,10 +2,11 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from events.views import attendee, staff
+from events.views import attendee, shared, staff
 
 urlpatterns = [
     path("", attendee.event_list, name="event-list"),
+    path("health/", shared.health_check, name="health-check"),
     path("register/", attendee.register, name="register"),
     path("events/<int:pk>/", attendee.event_detail, name="event-detail"),
     path("tickets/find/", attendee.ticket_lookup, name="ticket-lookup"),

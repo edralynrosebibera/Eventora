@@ -1,8 +1,17 @@
 from django.db.models import Count, Q
+from django.http import HttpResponse
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_safe
 
 from ..models import Event, Registration
+
+
+@never_cache
+@require_safe
+def health_check(request):
+    return HttpResponse("OK\n", content_type="text/plain")
 
 
 def published_events():
