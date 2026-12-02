@@ -11,7 +11,7 @@ Eventora is a free-event registration and QR check-in web app for Cebu. Attendee
 | Live ticket recovery | [Find your ticket](https://eventora-w2u7.onrender.com/tickets/find/) |
 | GitHub source for this submission | [Eventora on the feature/level-3 branch](https://github.com/edralynrosebibera/Eventora/tree/feature/level-3) |
 
-The hosted demo uses a separate staff password. Share it privately with the reviewer. The reproducible [local demo logins](#demo-events-and-logins) are listed below.
+For the live Render demo, sign in as `demo-staff` using the hosted reviewer password provided privately by the project owner. For a fresh local setup, use the username and password listed under [Demo events and logins](#demo-events-and-logins).
 
 ## Tech stack
 
