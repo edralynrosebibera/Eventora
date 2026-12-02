@@ -8,7 +8,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import CheckInUndo, Event, Registration
+from .models import AuditEntry, CheckInUndo, Event, Registration
 
 
 class LevelTwoTests(TestCase):
@@ -55,6 +55,7 @@ class LevelTwoTests(TestCase):
         self.assertContains(self.register(Client(), "Duplicate", "FIRST@example.com", "waitlist"), "already registered")
         cancel_url = reverse("ticket-cancel", args=[original.pk])
         self.assertEqual(Client().post(cancel_url).status_code, 404)
+        self.assertContains(self.door.get(self.attendees), 'id="cancel-registration-dialog"')
         self.assertRedirects(holder.post(reverse("ticket-lookup"), {
             "ticket_code": original.ticket_code, "email": original.email,
         }), reverse("ticket"))
@@ -88,6 +89,7 @@ class LevelTwoTests(TestCase):
         self.assertEqual(record.undone_by, self.staff)
         self.assertEqual(record.original_checked_in_at, first_check_in)
         self.assertIsNotNone(record.undone_at)
+        self.assertTrue(AuditEntry.objects.filter(action="Check-in undone", actor=self.staff, event=self.event).exists())
         self.assertContains(self.scan(first_entry), "1 / 1 checked in")
 
     def test_cancelled_email_can_be_reused_and_staff_actions_require_sign_in(self):

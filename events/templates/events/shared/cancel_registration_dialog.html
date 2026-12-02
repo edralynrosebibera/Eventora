@@ -1,0 +1,12 @@
+{% load static %}
+<dialog id="cancel-registration-dialog" class="panel cancel-registration-dialog"
+  aria-labelledby="cancel-registration-title" aria-describedby="cancel-registration-description">
+  <h2 id="cancel-registration-title">Cancel registration?</h2>
+  <p id="cancel-registration-description">Are you sure you want to cancel this registration? It will release the spot or waitlist entry.</p>
+  <form method="post" class="actions">
+    {% csrf_token %}
+    <button class="button outline" type="button" data-keep-registration autofocus>Keep registration</button>
+    <button class="button cancel-registration-confirm" type="submit">Yes, cancel registration</button>
+  </form>
+</dialog>
+<script src="{% static 'events/shared/cancel-registration.js' %}" defer></script>

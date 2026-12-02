@@ -25,7 +25,7 @@ from ..models import AuditEntry, CheckInUndo, Event, EventPhoto, Registration
 from ..notifications import send_registration_email
 from ..operations import audit, retry_after
 from ..roles import DOOR, ORGANIZER, assign_role, door_events_queryset, is_organizer, organizer_required, staff_required
-from .shared import event_data, interest_count, upcoming_events
+from .shared import event_data, published_event_posts, upcoming_events
 
 class StaffAuthenticationForm(AuthenticationForm):
     def confirm_login_allowed(self, user):
@@ -61,7 +61,6 @@ def staff_events(request):
         waitlisted=Count("registrations", filter=Q(registrations__status=Registration.Status.WAITLISTED), distinct=True),
         cancelled=Count("registrations", filter=Q(registrations__status=Registration.Status.CANCELLED), distinct=True),
         checked_in=Count("registrations", filter=Q(registrations__status=Registration.Status.CHECKED_IN), distinct=True),
-        interested_count=interest_count(),
     )
     now = timezone.now()
     recent = Registration.objects.select_related("event")
@@ -86,8 +85,10 @@ def staff_events(request):
                 "doorToday": timezone.localdate(event.starts_at) == timezone.localdate(),
                 "checkInUrl": reverse("check-in", args=[event.pk]),
                 "attendeesUrl": reverse("attendees", args=[event.pk]),
-                "interestedUrl": reverse("event-interested", args=[event.pk]),
-                "interestedCount": event.interested_count,
+                "registerUrl": (
+                    f'{reverse("register")}?event={event.pk}'
+                    if event.status == "published" and event.ends_at > now else ""
+                ),
                 "editUrl": reverse("event-edit", args=[event.pk]) if can_edit else "",
                 "hideUrl": reverse("event-visibility", args=[event.pk]) if can_edit else "",
                 "visibility": event.status,
@@ -99,8 +100,19 @@ def staff_events(request):
             ).order_by("-checked_in_at", "-pk")[:5]],
             "staffName": request.user.get_full_name() or request.user.get_username(),
             "auditUrl": reverse("staff-audit"), "teamUrl": reverse("staff-team"),
+            "previewUrl": reverse("event-feed-preview"),
             "createUrl": reverse("event-create") if request.user.has_perm("events.add_event") else "",
         },
+    })
+
+
+@organizer_required
+@never_cache
+@require_GET
+def event_feed_preview(request):
+    return render(request, "events/shared/react.html", {
+        "title": "Public events preview", "screen": "feed",
+        "props": {"posts": published_event_posts(), "preview": True},
     })
 
 

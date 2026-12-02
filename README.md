@@ -1,6 +1,8 @@
 # Eventora
 
-Eventora is a free-event registration and QR check-in app built for the Intern Activity. This project implements **Level 1 (Core), Level 2 (Intermediate), and the local Level 3 features** using Django 5.2, SQLite or Supabase PostgreSQL, Django templates, React with plain CSS, and the Python qrcode library.
+Eventora is a free-event registration and QR check-in app built for the Intern Activity. This project implements **Level 1 (Core), Level 2 (Intermediate), and Level 3 (Advanced) features** using Django 5.2, SQLite or Supabase PostgreSQL, Django templates, React with plain CSS, and the Python qrcode library.
+
+[Open the Eventora reviewer demo on Render](https://eventora-w2u7.onrender.com/).
 
 ## Run locally
 
@@ -138,19 +140,19 @@ Create a sandbox inbox and copy its SMTP settings into your local `.env`. Use `E
 
 The Dockerfile builds React and serves Django through Gunicorn. On an HTTPS host such as Render, create a Docker web service from this repository and set the Supabase `DATABASE_URL` and a unique `DJANGO_SECRET_KEY` in its secret environment. Set `DJANGO_DEBUG=0`, `DJANGO_ALLOWED_HOSTS` to the assigned hostname, and `EVENTORA_ENFORCE_HTTPS=1`. Set `EVENTORA_TRUST_HTTPS_PROXY=1` only behind an ingress that sets the forwarded protocol. Set `EVENTORA_CLIENT_IP_HEADER` only when your ingress supplies a verified, single client IP. [Render web service guide](https://render.com/docs/web-services) [Django proxy settings](https://docs.djangoproject.com/en/5.2/ref/settings/#secure-proxy-ssl-header)
 
-Apply `python manage.py migrate --noinput` before connecting the reviewer site to the database. Use separate demo data and dedicated reviewer passwords. On Supabase, keep the Data API disabled for the Django schema. Mount persistent storage and set `EVENTORA_MEDIA_ROOT` to its writable path if you want event photo uploads to survive restarts. [Render persistent disks](https://render.com/docs/disks)
+Apply `python manage.py migrate --noinput` before connecting the reviewer site to the database. Use separate demo data and dedicated reviewer passwords. If the demo organizer was seeded with the local sample password, run `python manage.py changepassword demo-staff` against the reviewer database and share the new password privately. On Supabase, keep the Data API disabled for the Django schema. Mount persistent storage and set `EVENTORA_MEDIA_ROOT` to its writable path if you want event photo uploads to survive restarts. [Render persistent disks](https://render.com/docs/disks)
 
 For a free Render demo, use Mailtrap's sandbox port `2525` because Render blocks the standard SMTP ports on free web services. Event photos uploaded to the free web service's local filesystem may be lost on restart or redeploy. [Render free service limits](https://render.com/docs/free) [Mailtrap sandbox ports](https://docs.mailtrap.io/email-sandbox/setup)
 
 | Level 3 acceptance check | Result |
 | --- | --- |
-| Camera scans a QR and resets for the next scan | A simulated camera frame decoded a generated ticket, updated the counter, and reset after two seconds. Phone camera walkthrough pending. |
-| Two simultaneous bookings compete for the last seat | Pass on file-backed SQLite |
-| Two simultaneous scans use the same ticket | Pass on file-backed SQLite |
+| Camera scans a QR and resets for the next scan | Pass with simulated video on the deployed site in Chrome. A local camera test also verified a valid QR updates the counter. Phone camera walkthrough pending. |
+| Two simultaneous bookings compete for the last seat | Pass on Supabase PostgreSQL and file-backed SQLite |
+| Two simultaneous scans use the same ticket | Pass on Supabase PostgreSQL and file-backed SQLite |
 | Sequential and edited codes are invalid, and both endpoints enforce rate limits | Pass |
-| Registration and promotion send the expected emails with QR attachments | Pass with Django test mail. Live sandbox delivery pending. |
+| Registration and promotion send the expected emails with QR attachments | Both emails arrived in Mailtrap from the live Render site. The confirmation displayed a ticket lookup link and one attachment. Automated tests verified a PNG QR attachment in both emails. |
 | Door staff can check in and Organizer can manage events and staff | Pass |
-| Reviewer can open the deployed HTTPS link and use their phone camera | Pending hosting |
+| Reviewer can open the deployed HTTPS link and use their phone camera | The live feed, ticket lookup, organizer sign-in, and camera controls load over HTTPS. Phone camera walkthrough pending. |
 
 ## Live demo walkthrough
 

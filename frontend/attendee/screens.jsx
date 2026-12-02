@@ -4,10 +4,17 @@ import { urls } from "../shared/runtime";
 import { AuthLayout, Brand, Confetti, Csrf, Errors, EventDetails, Field, FormTitle, Submit, Tag } from "../shared/ui";
 import { EventGallery, EventPreview } from "./gallery";
 
-export function Register({ event: selectedEvent, detailsUrl, errors, values, events, selectedId }) {
+function StaffDashboardLink() {
+  return urls.staffSession ? <a className="button outline" href={urls.dashboard}>Back to staff dashboard</a> : null;
+}
+
+export function Register({ event: selectedEvent, errors, values, events, selectedId }) {
   const event = selectedEvent ?? events?.find((item) => item.id === selectedId);
   const full = event?.spots === 0;
-  return <AuthLayout preview={event ? <EventPreview event={event} /> : undefined} topAction={<a href={detailsUrl || urls.home}>{detailsUrl ? "Back to event details" : "Back to event feed"}</a>}>
+  return <AuthLayout preview={event ? <EventPreview event={event} /> : undefined} topAction={<div className="actions registration-nav">
+    <a href={urls.home}>Back to events</a>
+    <StaffDashboardLink />
+  </div>}>
     <FormTitle icon={Ticket} label="FREE EVENT REGISTRATION" title={full ? "Join the waitlist" : "Save your seat"}
       description={full ? "Enter your details to get a place in line." : "Add your details to join the guest list."} />
     {event ? <>
@@ -39,44 +46,50 @@ function Availability({ event }) {
     tone={event.spots ? "green" : "amber"} />;
 }
 
-function EventCard({ event, onOpen, expanded }) {
+function EventCard({ event, onOpen, expanded, preview }) {
+  const cardId = "event-" + event.id;
+  const detailsUrl = preview ? "#" + cardId : event.detailsUrl;
+
   function openDetails(click) {
     if (click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
     click.preventDefault();
     onOpen(event);
   }
 
-  return <article className="panel event-post">
+  return <article className="panel event-post" id={cardId}>
     <div className="post-body">
       <div className="spread">
-        <h2><a href={event.detailsUrl} onClick={openDetails} aria-haspopup="dialog">{event.title}</a></h2>
+        <h2><a href={detailsUrl} onClick={openDetails} aria-haspopup="dialog">{event.title}</a></h2>
         <Availability event={event} />
       </div>
       <EventDetails event={event} showTimezone />
       <div className="post-actions">
-        <a className="button outline event-details-button" href={event.detailsUrl} onClick={openDetails}
+        <a className="button outline event-details-button" href={detailsUrl} onClick={openDetails}
           aria-haspopup="dialog" aria-expanded={expanded}>View details <ArrowRight aria-hidden="true" /></a>
       </div>
     </div>
   </article>;
 }
 
-export function Feed({ posts }) {
+export function Feed({ posts, preview = false }) {
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [confettiPaused, setConfettiPaused] = useState(false);
   return <div className="feed">
     <Confetti continuous paused={confettiPaused} />
     <header className="feed-header">
       <div className="feed-header-inner">
-        <Brand />
-        <a className="button outline" href={urls.lookup}><Ticket aria-hidden="true" /> Find ticket</a>
+        <Brand href={preview ? "#" : undefined} />
+        <nav className="actions" aria-label="Event feed">
+          <StaffDashboardLink />
+          {!preview && <a className="button outline" href={urls.lookup}><Ticket aria-hidden="true" /> Find ticket</a>}
+        </nav>
       </div>
     </header>
     <main className="feed-main">
       <div className="feed-heading">
         <p className="eyebrow accent">CEBU, PH</p>
-        <h1>Upcoming events</h1>
-        <p className="muted">Browse events in Cebu and register for a free QR ticket.</p>
+        <h1>{preview ? "Public events preview" : "Upcoming events"}</h1>
+        <p className="muted">{preview ? "These published events appear on the attendee feed." : "Browse events in Cebu and register for a free QR ticket."}</p>
       </div>
       <div className="feed-toolbar">
         <button className="confetti-toggle" type="button" onClick={() => setConfettiPaused((paused) => !paused)}>
@@ -84,11 +97,12 @@ export function Feed({ posts }) {
         </button>
       </div>
       <section className="feed-posts" aria-label="Upcoming events">
-        {posts.length ? posts.map((event) => <EventCard key={event.id} event={event} onOpen={setSelectedEvent} expanded={selectedEvent?.id === event.id} />)
+        {posts.length ? posts.map((event) => <EventCard key={event.id} event={event} onOpen={setSelectedEvent}
+          expanded={selectedEvent?.id === event.id} preview={preview} />)
           : <p className="panel feed-empty">No upcoming events yet.</p>}
       </section>
     </main>
-    {selectedEvent && <EventDetailsDialog event={selectedEvent} onClose={() => setSelectedEvent(null)} />}
+    {selectedEvent && <EventDetailsDialog event={selectedEvent} preview={preview} onClose={() => setSelectedEvent(null)} />}
   </div>;
 }
 
@@ -128,18 +142,20 @@ function EventDetailContent({ event, registerUrl }) {
         <EventDetails event={event} showTimezone />
         <div className="detail-actions">
           <Availability event={event} />
-          {event.spots ? <RegisterLink href={registerUrl} />
+          {registerUrl && <>
+            {event.spots ? <RegisterLink href={registerUrl} />
               : <>
-                  <button type="button" className="button outline" disabled>Register</button>
-                  <a className="button" href={registerUrl}>Join waitlist</a>
-                </>}
-          <a className="button outline" href={urls.lookup}><Ticket aria-hidden="true" /> Find ticket</a>
+                <button type="button" className="button outline" disabled>Register</button>
+                <a className="button" href={registerUrl}>Join waitlist</a>
+              </>}
+            <a className="button outline" href={urls.lookup}><Ticket aria-hidden="true" /> Find ticket</a>
+          </>}
         </div>
       </div>
   </>;
 }
 
-function EventDetailsDialog({ event, onClose }) {
+function EventDetailsDialog({ event, onClose, preview }) {
   const dialog = useRef(null);
   useEffect(() => {
     const element = dialog.current;
@@ -152,14 +168,17 @@ function EventDetailsDialog({ event, onClose }) {
       <form method="dialog" className="dialog-close">
         <button className="button outline" aria-label="Close event details" autoFocus><X aria-hidden="true" /></button>
       </form>
-      <EventDetailContent event={event} registerUrl={urls.register + "?event=" + encodeURIComponent(event.id)} />
+      <EventDetailContent event={event} registerUrl={preview ? undefined : urls.register + "?event=" + encodeURIComponent(event.id)} />
     </div>
   </dialog>;
 }
 
 export function EventDetail({ event, registerUrl }) {
   return <main className="standalone-details">
-    <a href={urls.home}>Back to events</a>
+    <div className="actions">
+      <a href={urls.home}>Back to events</a>
+      <StaffDashboardLink />
+    </div>
     <article className="panel event-detail-card">
       <EventDetailContent event={event} registerUrl={registerUrl} />
     </article>

@@ -68,6 +68,15 @@ button, input, select { font: inherit; }
 .form-foot { color: var(--muted); margin-top: 1.25rem; font-size: .8rem; }
 .submit { justify-content: space-between; min-height: 2.75rem; }
 .panel { min-width: 0; background: white; border: 1px solid var(--border); border-radius: .45rem; }
+.cancel-registration-trigger { list-style: none; color: #a52b2b; }
+.cancel-registration-trigger::-webkit-details-marker { display: none; }
+.cancel-registration > form { display: grid; justify-items: start; gap: .6rem; margin-top: .6rem; font-size: .875rem; }
+.cancel-registration-dialog { width: min(calc(100% - 2rem), 27rem); padding: clamp(1rem, 5vw, 1.5rem); color: inherit; border-radius: .75rem; }
+.cancel-registration-dialog::backdrop { background: #14202db3; }
+.cancel-registration-dialog h2 { font-size: 1.3rem; }
+.cancel-registration-dialog p { margin-top: .65rem; color: var(--muted); line-height: 1.5; }
+.cancel-registration-dialog .actions { justify-content: flex-end; margin-top: 1.25rem; }
+.cancel-registration-confirm { background: #a52b2b; }
 .event-summary { margin-top: 1.25rem; padding: 1rem; }
 .event-summary h3 { margin-top: .35rem; font-size: 1rem; }
 .event-details { margin-top: .75rem; display: grid; gap: .4rem; font-size: .875rem; color: var(--muted); }

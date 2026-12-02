@@ -1,0 +1,8 @@
+<details class="cancel-registration" data-cancel-registration>
+  <summary class="button outline cancel-registration-trigger">Cancel registration</summary>
+  <form method="post" action="{{ cancel_url }}">
+    {% csrf_token %}
+    <p>Are you sure you want to cancel this registration?</p>
+    <button class="button cancel-registration-confirm" type="submit">Yes, cancel registration</button>
+  </form>
+</details>

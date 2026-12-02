@@ -18,6 +18,7 @@ urlpatterns = [
     path("staff/team/", staff.staff_team, name="staff-team"),
     path("staff/team/<int:pk>/role/", staff.change_staff_role, name="staff-role"),
     path("staff/audit/", staff.staff_audit, name="staff-audit"),
+    path("staff/events/preview/", staff.event_feed_preview, name="event-feed-preview"),
     path("staff/events/new/", staff.event_create, name="event-create"),
     path("staff/events/<int:pk>/edit/", staff.event_edit, name="event-edit"),
     path("staff/events/<int:pk>/visibility/", staff.event_visibility, name="event-visibility"),
