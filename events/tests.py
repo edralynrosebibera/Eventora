@@ -164,10 +164,9 @@ class LevelOneTests(TestCase):
         self.assertEqual(response.context["props"]["previewUrl"], reverse("event-feed-preview"))
         staff_register = self.client.get(event["registerUrl"])
         self.assertEqual(staff_register.context["props"]["event"]["id"], self.event.pk)
-        self.assertContains(staff_register, 'data-staff-session="true"')
         another_attendee = {**self.details, "event": self.event.pk, "email": "guest@example.com"}
         self.assertRedirects(self.client.post(event["registerUrl"], another_attendee), reverse("ticket"))
-        self.assertContains(self.client.get(reverse("ticket")), "Back to staff dashboard")
+        self.assertNotContains(self.client.get(reverse("ticket")), "Back to staff dashboard")
         self.assertEqual(response.context["props"]["recent"][0]["name"], "Alex Reyes")
 
     def test_public_event_list_shows_upcoming_events_and_remaining_capacity(self):
@@ -189,16 +188,18 @@ class LevelOneTests(TestCase):
         self.assertNotIn(draft.pk, posts)
         self.assertContains(response, reverse("event-detail", args=[self.event.pk]))
         self.assertNotContains(response, "/account/login/")
-        self.assertNotContains(response, "data-staff-session")
         preview_url = reverse("event-feed-preview")
         self.assertRedirects(Client().get(preview_url), reverse("staff-login") + "?next=" + preview_url)
         self.client.force_login(self.staff)
-        self.assertContains(self.client.get(reverse("event-list")), 'data-staff-session="true"')
+        staff_feed = self.client.get(reverse("event-list"))
+        self.assertFalse(staff_feed.context["props"].get("preview"))
+        self.assertNotContains(staff_feed, "data-staff-session")
         preview = self.client.get(preview_url)
         self.assertTrue(preview.context["props"]["preview"])
         self.assertEqual(preview.context["props"]["posts"], response.context["props"]["posts"])
         lookup = self.client.get(reverse("ticket-lookup"))
         self.assertNotContains(lookup, reverse("staff-login"))
+        self.assertNotContains(lookup, "Back to staff dashboard")
 
     def test_seeded_staff_login_and_attendee_access_boundary(self):
         password = "test-only-demo-password"

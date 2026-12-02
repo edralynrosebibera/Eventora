@@ -4,17 +4,10 @@ import { urls } from "../shared/runtime";
 import { AuthLayout, Brand, Confetti, Csrf, Errors, EventDetails, Field, FormTitle, Submit, Tag } from "../shared/ui";
 import { EventGallery, EventPreview } from "./gallery";
 
-function StaffDashboardLink() {
-  return urls.staffSession ? <a className="button outline" href={urls.dashboard}>Back to staff dashboard</a> : null;
-}
-
 export function Register({ event: selectedEvent, errors, values, events, selectedId }) {
   const event = selectedEvent ?? events?.find((item) => item.id === selectedId);
   const full = event?.spots === 0;
-  return <AuthLayout preview={event ? <EventPreview event={event} /> : undefined} topAction={<div className="actions registration-nav">
-    <a href={urls.home}>Back to events</a>
-    <StaffDashboardLink />
-  </div>}>
+  return <AuthLayout preview={event ? <EventPreview event={event} /> : undefined} topAction={<a href={urls.home}>Back to events</a>}>
     <FormTitle icon={Ticket} label="FREE EVENT REGISTRATION" title={full ? "Join the waitlist" : "Save your seat"}
       description={full ? "Enter your details to get a place in line." : "Add your details to join the guest list."} />
     {event ? <>
@@ -79,10 +72,8 @@ export function Feed({ posts, preview = false }) {
     <header className="feed-header">
       <div className="feed-header-inner">
         <Brand href={preview ? "#" : undefined} />
-        <nav className="actions" aria-label="Event feed">
-          <StaffDashboardLink />
-          {!preview && <a className="button outline" href={urls.lookup}><Ticket aria-hidden="true" /> Find ticket</a>}
-        </nav>
+        {preview ? <a className="button outline" href={urls.dashboard}>Back to staff dashboard</a>
+          : <a className="button outline" href={urls.lookup}><Ticket aria-hidden="true" /> Find ticket</a>}
       </div>
     </header>
     <main className="feed-main">
@@ -175,10 +166,7 @@ function EventDetailsDialog({ event, onClose, preview }) {
 
 export function EventDetail({ event, registerUrl }) {
   return <main className="standalone-details">
-    <div className="actions">
-      <a href={urls.home}>Back to events</a>
-      <StaffDashboardLink />
-    </div>
+    <a href={urls.home}>Back to events</a>
     <article className="panel event-detail-card">
       <EventDetailContent event={event} registerUrl={registerUrl} />
     </article>
