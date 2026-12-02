@@ -2,15 +2,17 @@ import csv
 import secrets
 from functools import partial
 
+from django.conf import settings
 from django.contrib import messages
-from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import permission_required
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.views import LoginView
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Q
-from django.http import HttpResponse, HttpResponseBadRequest
+from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -18,12 +20,12 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
 from ..booking import attending, cancel, waitlist
-from ..forms.staff import CheckInForm, EventForm
-from ..models import CheckInUndo, Event, EventPhoto, Registration
+from ..forms.staff import CheckInForm, EventForm, StaffAccountForm, StaffRoleForm
+from ..models import AuditEntry, CheckInUndo, Event, EventPhoto, Registration
+from ..notifications import send_registration_email
+from ..operations import audit, retry_after
+from ..roles import DOOR, ORGANIZER, assign_role, door_events_queryset, is_organizer, organizer_required, staff_required
 from .shared import event_data, interest_count, upcoming_events
-
-staff_required = staff_member_required(login_url="staff-login")
-
 
 class StaffAuthenticationForm(AuthenticationForm):
     def confirm_login_allowed(self, user):
@@ -51,6 +53,8 @@ class StaffLoginView(LoginView):
 @staff_required
 @never_cache
 def staff_events(request):
+    if not is_organizer(request.user):
+        return redirect("door-events")
     events = Event.objects.prefetch_related("photos").annotate(
         registered=Count("registrations", filter=Q(registrations__status__in=Registration.ATTENDING_STATUSES), distinct=True),
         confirmed=Count("registrations", filter=Q(registrations__status=Registration.Status.CONFIRMED), distinct=True),
@@ -94,6 +98,7 @@ def staff_events(request):
                 status=Registration.Status.CHECKED_IN, checked_in_at__isnull=False,
             ).order_by("-checked_in_at", "-pk")[:5]],
             "staffName": request.user.get_full_name() or request.user.get_username(),
+            "auditUrl": reverse("staff-audit"), "teamUrl": reverse("staff-team"),
             "createUrl": reverse("event-create") if request.user.has_perm("events.add_event") else "",
         },
     })
@@ -125,6 +130,7 @@ def save_event_form(request, pk=None):
                     photo.image.save(f"{secrets.token_hex(16)}.{extension}", image, save=False)
                     saved_images.append(photo.image)
                     photo.save()
+                audit("Event edited" if pk is not None else "Event created", actor=request.user, event=event)
                 return redirect("staff-events")
     except Exception:
         for image in saved_images:
@@ -133,31 +139,35 @@ def save_event_form(request, pk=None):
     return render(request, "events/staff/event_create.html", {"form": form, "event": event})
 
 
-@staff_required
+@organizer_required
 @permission_required("events.add_event", raise_exception=True)
 def event_create(request):
     return save_event_form(request)
 
 
-@staff_required
+@organizer_required
 @permission_required("events.change_event", raise_exception=True)
 def event_edit(request, pk):
     return save_event_form(request, pk)
 
 
-@staff_required
+@organizer_required
 @permission_required("events.change_event", raise_exception=True)
 @require_POST
 def event_visibility(request, pk):
     status = request.POST.get("status")
     if status not in {"draft", "published", "closed"}:
         return HttpResponseBadRequest("Invalid event status.")
-    event = get_object_or_404(Event, pk=pk)
-    Event.objects.filter(pk=event.pk, status__in=("draft", "published")).update(status=status)
+    with transaction.atomic():
+        event = get_object_or_404(Event.objects.select_for_update(), pk=pk)
+        if event.status != "closed" and event.status != status:
+            event.status = status
+            event.save(update_fields=["status"])
+            audit("Event edited", actor=request.user, event=event, details=f"Status set to {event.get_status_display()}.")
     return redirect("staff-events")
 
 
-@staff_required
+@organizer_required
 @permission_required("events.delete_event", raise_exception=True)
 def event_delete(request, pk):
     if request.method == "POST":
@@ -165,13 +175,14 @@ def event_delete(request, pk):
             event = get_object_or_404(Event.objects.select_for_update(), pk=pk)
             for photo in event.photos.all():
                 delete_photo_after_commit(photo)
+            audit("Event deleted", actor=request.user, event=event)
             event.delete()
         return redirect("staff-events")
     event = get_object_or_404(Event, pk=pk)
     return render(request, "events/staff/event_delete.html", {"event": event})
 
 
-@staff_required
+@organizer_required
 @require_GET
 @never_cache
 def event_interested(request, pk):
@@ -180,7 +191,7 @@ def event_interested(request, pk):
     return render(request, "events/staff/event_interested.html", {"event": event, "reactions": reactions})
 
 
-@staff_required
+@organizer_required
 @never_cache
 def attendees(request, pk):
     event = get_object_or_404(Event, pk=pk)
@@ -205,10 +216,17 @@ def check_in(request, pk):
     event = get_object_or_404(Event, pk=pk)
     form = CheckInForm(request.POST if request.method == "POST" else None)
     context = {
-        "event": event, "form": form,
+        "event": event, "form": form, "door_mode": not is_organizer(request.user),
         "staff_event_choices": Event.objects.only("title", "starts_at"),
     }
-    if request.method == "POST" and form.is_valid():
+    response_status = 200
+    retry = 0
+    if request.method == "POST":
+        retry = retry_after("check-in", request.user.pk, limit=settings.EVENTORA_CHECK_IN_LIMIT, window=60)
+    if retry:
+        context.update(result="Too many check-in attempts. Please try again shortly.", tone="error")
+        response_status = 429
+    elif request.method == "POST" and form.is_valid():
         with transaction.atomic():
             event = get_object_or_404(Event.objects.select_for_update(), pk=pk)
             registration = event.registrations.select_for_update().filter(ticket_code=form.cleaned_data["ticket_code"]).first()
@@ -229,14 +247,27 @@ def check_in(request, pk):
                 registration.checked_in_at = timezone.now()
                 registration.checked_in_by = request.user
                 registration.save(update_fields=["status", "checked_in_at", "checked_in_by"])
+                audit("Checked in", actor=request.user, event=event, details=registration.full_name)
                 context.update(result="Checked in", tone="success", attendee=registration.full_name)
         context["form"] = CheckInForm()
     context["registered"] = attending(event.registrations).count()
     context["checked_in"] = event.registrations.filter(status=Registration.Status.CHECKED_IN).count()
-    return render(request, "events/staff/check_in.html", context)
+    if request.method == "POST" and request.headers.get("Accept") == "application/json":
+        checked_at = context.get("first_check_in")
+        response = JsonResponse({
+            "result": context.get("result", "Invalid ticket"), "tone": context.get("tone", "error"),
+            "attendee": context.get("attendee", ""),
+            "firstCheckIn": csv_time(checked_at),
+            "registered": context["registered"], "checkedIn": context["checked_in"],
+        }, status=response_status)
+    else:
+        response = render(request, "events/staff/check_in.html", context, status=response_status)
+    if retry:
+        response["Retry-After"] = str(retry)
+    return response
 
 
-@staff_required
+@organizer_required
 @require_POST
 def promote_waitlist(request, pk, registration_pk):
     with transaction.atomic():
@@ -251,24 +282,30 @@ def promote_waitlist(request, pk, registration_pk):
         else:
             first.status = Registration.Status.CONFIRMED
             first.save(update_fields=["status"])
+            audit("Waitlist promoted", actor=request.user, event=event, details=first.full_name)
+            lookup_url = request.build_absolute_uri(reverse("ticket-lookup"))
+            transaction.on_commit(partial(send_registration_email, first, lookup_url, promoted=True), robust=True)
             messages.success(request, f"{first.full_name} now has a confirmed ticket.")
     return redirect("attendees", pk=pk)
 
 
-@staff_required
+@organizer_required
 @require_POST
 def cancel_registration(request, pk, registration_pk):
     with transaction.atomic():
         event = get_object_or_404(Event.objects.select_for_update(), pk=pk)
         registration = get_object_or_404(event.registrations, pk=registration_pk)
+        was_cancelled = registration.status == Registration.Status.CANCELLED
         if cancel(registration):
+            if not was_cancelled:
+                audit("Registration cancelled", actor=request.user, event=event, details=registration.full_name)
             messages.success(request, "Registration cancelled.")
         else:
             messages.error(request, "Checked-in registrations cannot be cancelled.")
     return redirect("attendees", pk=pk)
 
 
-@staff_required
+@organizer_required
 @require_POST
 def undo_check_in(request, pk, registration_pk):
     with transaction.atomic():
@@ -285,6 +322,7 @@ def undo_check_in(request, pk, registration_pk):
             registration.checked_in_at = None
             registration.checked_in_by = None
             registration.save(update_fields=["status", "checked_in_at", "checked_in_by"])
+            audit("Check-in undone", actor=request.user, event=event, details=registration.full_name)
             messages.success(request, f"Check-in undone for {registration.full_name}.")
     return redirect("attendees", pk=pk)
 
@@ -297,7 +335,7 @@ def csv_time(value):
     return timezone.localtime(value).strftime("%Y-%m-%d %I:%M:%S %p") if value else ""
 
 
-@staff_required
+@organizer_required
 @require_GET
 @never_cache
 def attendees_csv(request, pk):
@@ -314,3 +352,65 @@ def attendees_csv(request, pk):
             registration.get_status_display(), csv_time(registration.checked_in_at),
         ])
     return response
+
+
+@staff_required
+@never_cache
+def door_events(request):
+    return render(request, "events/staff/door_events.html", {
+        "events": door_events_queryset(Event), "door_mode": not is_organizer(request.user),
+    })
+
+
+def team_context(request, form):
+    team = get_user_model().objects.filter(is_staff=True).order_by("username")
+    return {
+        "form": form,
+        "team": [
+            {"user": user, "role": ORGANIZER if is_organizer(user) else DOOR,
+             "editable": not user.is_superuser and user.pk != request.user.pk}
+            for user in team
+        ],
+    }
+
+
+@organizer_required
+@never_cache
+def staff_team(request):
+    form = StaffAccountForm(request.POST if request.method == "POST" else None)
+    if form.is_valid():
+        with transaction.atomic():
+            user = form.save(commit=False)
+            user.is_staff = True
+            user.save()
+            assign_role(user, form.cleaned_data["role"])
+            audit("Staff account created", actor=request.user, details=user.get_username())
+        messages.success(request, "Staff account created.")
+        return redirect("staff-team")
+    return render(request, "events/staff/team.html", team_context(request, form))
+
+
+@organizer_required
+@require_POST
+def change_staff_role(request, pk):
+    form = StaffRoleForm(request.POST)
+    if not form.is_valid():
+        return HttpResponseBadRequest("Invalid staff role.")
+    with transaction.atomic():
+        user = get_object_or_404(
+            get_user_model().objects.select_for_update().filter(is_staff=True, is_superuser=False).exclude(pk=request.user.pk),
+            pk=pk,
+        )
+        role = form.cleaned_data["role"]
+        assign_role(user, role)
+        audit("Staff role changed", actor=request.user, details=f"{user.get_username()} set to {role}.")
+    messages.success(request, "Staff role updated.")
+    return redirect("staff-team")
+
+
+@organizer_required
+@require_GET
+@never_cache
+def staff_audit(request):
+    entries = Paginator(AuditEntry.objects.all(), 50).get_page(request.GET.get("page"))
+    return render(request, "events/staff/audit.html", {"entries": entries})

@@ -1,0 +1,26 @@
+﻿{% extends "events/staff/staff_base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<header class="staff-heading"><h1>Audit log</h1><p>See who made changes to events, registrations, and check-ins.</p></header>
+<section class="panel" aria-label="Audit history">
+  <div class="table-scroll" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">When (Cebu)</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Event</th><th scope="col">Details</th></tr></thead>
+      <tbody>
+        {% for entry in entries %}
+          <tr><td>{{ entry.created_at|date:"M j, Y g:i:s A" }}</td><td>{{ entry.actor_label }}</td><th scope="row">{{ entry.action }}</th><td>{{ entry.event_title }}</td><td>{{ entry.details }}</td></tr>
+        {% empty %}
+          <tr><td colspan="5">No changes have been recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if entries.has_other_pages %}
+    <nav class="padded actions" aria-label="Audit log pages">
+      {% if entries.has_previous %}<a href="?page={{ entries.previous_page_number }}">Previous</a>{% endif %}
+      <span>Page {{ entries.number }} of {{ entries.paginator.num_pages }}</span>
+      {% if entries.has_next %}<a href="?page={{ entries.next_page_number }}">Next</a>{% endif %}
+    </nav>
+  {% endif %}
+</section>
+{% endblock %}

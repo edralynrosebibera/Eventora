@@ -1,0 +1,39 @@
+﻿{% extends "events/staff/staff_base.html" %}
+{% block title %}Staff team{% endblock %}
+{% block content %}
+<header class="staff-heading"><h1>Staff team</h1><p>Organizers manage events and staff. Door staff can check in attendees.</p></header>
+<section class="panel padded staff-narrow" aria-labelledby="create-staff-heading">
+  <h2 id="create-staff-heading">Create staff account</h2>
+  <form method="post" class="staff-form" novalidate>
+    {% csrf_token %}{{ form.non_field_errors }}
+    {% for field in form %}
+      <div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+    {% endfor %}
+    <div><button class="button">Create account</button></div>
+  </form>
+</section>
+<section class="panel" aria-label="Staff accounts">
+  <div class="table-scroll" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Username</th><th scope="col">Name</th><th scope="col">Role</th></tr></thead>
+      <tbody>
+        {% for entry in team %}
+          <tr><th scope="row">{{ entry.user.username }}</th><td>{{ entry.user.get_full_name|default:"—" }}</td>
+            <td>{% if entry.editable %}
+              <form class="actions" method="post" action="{% url 'staff-role' entry.user.pk %}">
+                {% csrf_token %}
+                <select name="role" aria-label="Role for {{ entry.user.username }}">
+                  <option{% if entry.role == "Organizer" %} selected{% endif %}>Organizer</option>
+                  <option{% if entry.role == "Door staff" %} selected{% endif %}>Door staff</option>
+                </select>
+                <button class="button outline">Save role</button>
+              </form>
+              {% else %}{{ entry.role }}{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

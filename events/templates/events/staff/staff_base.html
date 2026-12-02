@@ -12,9 +12,15 @@
   <aside class="sidebar">
     <a href="{% url 'staff-events' %}" class="brand"><span class="brand-icon" aria-hidden="true">✓</span><span>Eventora <small>EVENT OPERATIONS</small></span></a>
     <nav aria-label="Staff workspace">
-      <a href="{% url 'staff-events' %}">Overview</a>
-      <a href="{% url 'staff-events' %}#events">Events</a>
-      {% if perms.events.add_event %}<a href="{% url 'event-create' %}">Create an event</a>{% endif %}
+      {% if door_mode %}
+        <a href="{% url 'door-events' %}">Choose event</a>
+      {% else %}
+        <a href="{% url 'staff-events' %}">Overview</a>
+        <a href="{% url 'staff-events' %}#events">Events</a>
+        {% if perms.events.add_event %}<a href="{% url 'event-create' %}">Create an event</a>{% endif %}
+        <a href="{% url 'staff-team' %}">Staff team</a>
+        <a href="{% url 'staff-audit' %}">Audit log</a>
+      {% endif %}
     </nav>
     <div class="profile">
       <div>{{ user.get_full_name|default:user.username }}<small>Staff</small></div>

@@ -4,7 +4,7 @@ from unittest.mock import patch
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
@@ -29,6 +29,7 @@ class LevelOneTests(TestCase):
             starts_at=start, ends_at=start + timedelta(days=1), capacity=1, status="published",
         )
         cls.staff = get_user_model().objects.create_user(username="staff", is_staff=True)
+        cls.staff.groups.add(Group.objects.create(name="Organizer"))
         cls.details = {"full_name": "Alex Reyes", "email": "alex@example.com", "mobile": "09171234567"}
 
     def register(self, event=None, **overrides):

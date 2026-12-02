@@ -1,5 +1,3 @@
-from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import path
@@ -16,6 +14,10 @@ urlpatterns = [
     path("staff/login/", staff.StaffLoginView.as_view(), name="staff-login"),
     path("staff/logout/", auth_views.LogoutView.as_view(), name="staff-logout"),
     path("staff/", staff.staff_events, name="staff-events"),
+    path("staff/door/", staff.door_events, name="door-events"),
+    path("staff/team/", staff.staff_team, name="staff-team"),
+    path("staff/team/<int:pk>/role/", staff.change_staff_role, name="staff-role"),
+    path("staff/audit/", staff.staff_audit, name="staff-audit"),
     path("staff/events/new/", staff.event_create, name="event-create"),
     path("staff/events/<int:pk>/edit/", staff.event_edit, name="event-edit"),
     path("staff/events/<int:pk>/visibility/", staff.event_visibility, name="event-visibility"),
@@ -27,5 +29,6 @@ urlpatterns = [
     path("staff/events/<int:pk>/registrations/<int:registration_pk>/cancel/", staff.cancel_registration, name="staff-registration-cancel"),
     path("staff/events/<int:pk>/registrations/<int:registration_pk>/undo/", staff.undo_check_in, name="check-in-undo"),
     path("staff/events/<int:pk>/attendees.csv", staff.attendees_csv, name="attendees-csv"),
+    path("media/event-photos/<str:filename>", attendee.event_photo, name="event-photo"),
     path("admin/", admin.site.urls),
-] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+]

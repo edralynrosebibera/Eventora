@@ -1,6 +1,6 @@
 # Eventora
 
-Eventora is a free-event registration and QR check-in app built for the Intern Activity. This project implements **Level 1 (Core) and Level 2 (Intermediate)** using Django 5.2, SQLite or Supabase PostgreSQL, Django templates, React with plain CSS, and the Python qrcode library.
+Eventora is a free-event registration and QR check-in app built for the Intern Activity. This project implements **Level 1 (Core), Level 2 (Intermediate), and the local Level 3 features** using Django 5.2, SQLite or Supabase PostgreSQL, Django templates, React with plain CSS, and the Python qrcode library.
 
 ## Run locally
 
@@ -77,6 +77,8 @@ The dashboard shows confirmed guests who have not arrived as no-shows only after
 | Event | Title, description, venue, start and end, capacity, and publication status |
 | Registration | Attendee contact details, unique QR ticket code, registration status and time, and the staff user and time of check-in |
 | Django User | Attendee or staff identity, hashed password, staff flag, and permissions |
+| AuditEntry | Event and check-in actions with the actor and Cebu timestamp |
+| RequestThrottle | Hashed requester key, request window, and attempt count |
 | CheckInUndo | Registration, staff user, undo time, and previous check-in time |
 | EventPreference | Bookmark and interest settings for an attendee and event |
 
@@ -88,6 +90,7 @@ Run the automated checks in a fresh PowerShell terminal with SQLite selected for
 
 ```powershell
 $env:DATABASE_URL = ' '
+$env:EVENTORA_TEST_DB_PATH = Join-Path $env:TEMP ('eventora-tests-' + [guid]::NewGuid() + '.sqlite3')
 .venv\Scripts\python.exe manage.py test
 ```
 
@@ -119,6 +122,36 @@ $env:DATABASE_URL = ' '
 | Undo records the staff member and time, and the ticket can check in again | Pass |
 | Dashboard totals match the attendee list and the event CSV contains the expected records | Pass in Django tests. Excel app walkthrough pending. |
 
+## Level 3 staff controls
+
+- **Organizer.** Create and edit events, access attendees and exports, promote guests, and manage staff roles and audit history. The seeded demo organizer uses the existing `demo-staff` username.
+- **Door staff.** Choose an event and scan or enter ticket codes. This role cannot open event management, attendee exports, staff management, or the audit log. To create the optional local demo account `demo-door`, set `DEMO_DOOR_PASSWORD` before running `seed_demo`.
+- **Camera.** On the check-in screen select **Open camera**. The result stays visible for about two seconds and the camera resumes scanning. Remove the current ticket from the frame before presenting it again. Typed and pasted codes use the same check-in rules.
+- **Concurrent requests.** PostgreSQL locks the event row before counting seats or changing a ticket, and SQLite uses immediate transactions. The conditional database constraint also blocks two active registrations with the same event and email.
+- **Ticket security.** Codes contain 96 random bits. Lookups are limited to 12 attempts per IP in five minutes and check-in to 120 attempts per staff account per minute. The limits are shared across app processes through the database.
+
+### Email sandbox
+
+Create a sandbox inbox and copy its SMTP settings into your local `.env`. Use `EVENTORA_TICKET_EMAIL_ENABLED=1`, `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, and set the host, port, username, password, and TLS option from the sandbox. Registration and promotion emails include the ticket code and a PNG QR. Waitlist entries receive a reference code while waiting. [Mailtrap sandbox SMTP setup](https://docs.mailtrap.io/email-sandbox/setup/sandbox-smtp-integration)
+
+### Public HTTPS deployment
+
+The Dockerfile builds React and serves Django through Gunicorn. On an HTTPS host such as Render, create a Docker web service from this repository and set the Supabase `DATABASE_URL` and a unique `DJANGO_SECRET_KEY` in its secret environment. Set `DJANGO_DEBUG=0`, `DJANGO_ALLOWED_HOSTS` to the assigned hostname, and `EVENTORA_ENFORCE_HTTPS=1`. Set `EVENTORA_TRUST_HTTPS_PROXY=1` only behind an ingress that sets the forwarded protocol. Set `EVENTORA_CLIENT_IP_HEADER` only when your ingress supplies a verified, single client IP. [Render web service guide](https://render.com/docs/web-services) [Django proxy settings](https://docs.djangoproject.com/en/5.2/ref/settings/#secure-proxy-ssl-header)
+
+Apply `python manage.py migrate --noinput` before connecting the reviewer site to the database. Use separate demo data and dedicated reviewer passwords. On Supabase, keep the Data API disabled for the Django schema. Mount persistent storage and set `EVENTORA_MEDIA_ROOT` to its writable path if you want event photo uploads to survive restarts. [Render persistent disks](https://render.com/docs/disks)
+
+For a free Render demo, use Mailtrap's sandbox port `2525` because Render blocks the standard SMTP ports on free web services. Event photos uploaded to the free web service's local filesystem may be lost on restart or redeploy. [Render free service limits](https://render.com/docs/free) [Mailtrap sandbox ports](https://docs.mailtrap.io/email-sandbox/setup)
+
+| Level 3 acceptance check | Result |
+| --- | --- |
+| Camera scans a QR and resets for the next scan | A simulated camera frame decoded a generated ticket, updated the counter, and reset after two seconds. Phone camera walkthrough pending. |
+| Two simultaneous bookings compete for the last seat | Pass on file-backed SQLite |
+| Two simultaneous scans use the same ticket | Pass on file-backed SQLite |
+| Sequential and edited codes are invalid, and both endpoints enforce rate limits | Pass |
+| Registration and promotion send the expected emails with QR attachments | Pass with Django test mail. Live sandbox delivery pending. |
+| Door staff can check in and Organizer can manage events and staff | Pass |
+| Reviewer can open the deployed HTTPS link and use their phone camera | Pending hosting |
+
 ## Live demo walkthrough
 
 1. Open the event list with the browser's phone viewport enabled. Open Cebu Dev Meetup 2026 and register with a fresh email and a mobile such as `09171234567`.
@@ -129,4 +162,4 @@ $env:DATABASE_URL = ' '
 
 ## Known limitations
 
-The check-in screen accepts typed codes and scanner input that behaves like a keyboard. Waitlist promotions become visible through ticket lookup. Automated email delivery and built-in camera scanning are Level 3 features. If importing the CSV in Excel, set **Mobile** to the Text column type to retain the leading zero.
+Camera access requires HTTPS or localhost and permission from the browser. A waitlist promotion is visible through ticket lookup as soon as it is saved. Ticket emails require SMTP credentials. If importing the CSV in Excel, set **Mobile** to the Text column type to retain the leading zero.

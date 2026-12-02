@@ -5,3 +5,5 @@ tzdata
 Pillow>=11,<13
 dj-database-url>=2.3,<4
 psycopg[binary]>=3.2,<4
+whitenoise>=6.9,<7
+gunicorn>=23,<27
