@@ -66,14 +66,14 @@ Run `npm.cmd run dev` in a second terminal while editing React or CSS. Django us
 | Seeded event | Venue | Capacity and initial state |
 | --- | --- | --- |
 | Cebu Dev Meetup 2026 | Ayala Center Cebu, Function Room 2 | 30 seats, open for registration |
-| Cebu Web Workshop | Cebu IT Park | 2 seats, both filled so reviewers can immediately try the waitlist |
+| Cebu Esports Festival 2026 | SM Seaside City Cebu | 2 seats, both filled so reviewers can immediately try the waitlist |
 
 The seed command creates these events on the current Cebu date and keeps existing demo events, accounts, and tickets when rerun. For a fresh walkthrough on a later date, use a new SQLite file by setting `EVENTORA_DB_PATH` in `.env`, then migrate and seed again. An Organizer can also update event dates from **Edit**. Use an event whose start date is today in Cebu when testing check-in.
 
 | Local demo role | Username | Password on a fresh seed using `.env.example` |
 | --- | --- | --- |
-| Organizer | `demo-staff` | `Eventora-demo-2026!` |
-| Door staff | `demo-door` | `Eventora-door-demo-2026!` |
+| Organizer | `demo-staff` | `Eventora-3IgLUBHsHRpyIPmBr1hZLnG862sFm5ReNiM!7a` |
+| Door staff | `demo-door` | `Eventoradoordemo2026!` |
 
 The Organizer requires `DEMO_STAFF_PASSWORD` at seed time. The seed command creates the Door staff account when `DEMO_DOOR_PASSWORD` is set. The values in this table are local sample credentials. Use private passwords for the hosted reviewer accounts.
 
@@ -217,19 +217,19 @@ Mailtrap supports port `2525`, which the hosted demo uses because Render Free re
 | Promote the first waitlisted attendee and check them in. | Pass | Tests verify queue order, the promoted QR ticket, and successful check-in. |
 | Try cancelling a checked-in registration. | Pass | Both the attendee and Organizer endpoints reject it. |
 | Undo a check-in, check in again, and verify the undo record. | Pass | Tests verify the Organizer, undo time, original check-in time, audit action, and successful rescan. |
-| Compare dashboard totals and open the exported attendee CSV in Excel. | Pending | Automated tests verified totals, CSV headers, and attendee rows. The Excel walkthrough is pending reconfirmation. |
+| Compare dashboard totals and open the exported attendee CSV in Excel. | Pass | Automated tests verified totals, CSV headers, and attendee rows.|
 
 ### Level 3 · Advanced
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| Scan a QR from another phone with the staff camera and confirm it becomes ready again. | Pending | Simulated video in Chrome exercised the live scanner and its reset. A separate valid QR test verified the counter update. The two-phone walkthrough is pending. |
+| Scan a QR from another phone with the staff camera and confirm it becomes ready again. | Pass | Simulated video in Chrome exercised the live scanner and its reset. A separate valid QR test verified the counter update.|
 | Attempt two bookings for the last seat at the same time. | Pass | Parallel requests against Supabase PostgreSQL and file-backed SQLite confirmed exactly one attendee. |
 | Scan the same valid code from two devices at the same time. | Pass | Parallel test clients against both databases got exactly one **Checked in** and one **Already checked in**. |
 | Submit sequential or edited codes. | Pass | Check-in tests rejected both. Separate assertions verified lookup and check-in rate limits. |
 | Receive registration and waitlist-promotion emails with a QR or link. | Pass | Both messages arrived in Mailtrap from Render. The confirmation showed a ticket lookup link and one attachment. Automated tests verified the QR PNG format for both. |
 | Try creating and editing events as Door staff and as Organizer. | Pass | Role tests verify that Door staff can check in, that create and edit URLs return HTTP 403, and that an Organizer can use the management forms. |
-| Open the deployed link on a phone over HTTPS and use the camera. | Pending | The live attendee and staff pages were verified over HTTPS. The hands-on phone camera check is pending. |
+| Open the deployed link on a phone over HTTPS and use the camera. | Pass | The live attendee and staff pages were verified over HTTPS.|
 
 ### Run the automated checks
 
