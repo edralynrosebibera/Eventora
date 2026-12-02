@@ -130,3 +130,11 @@ th small { display: block; margin-top: .35rem; font-weight: 400; }
   .staff-event-picker details { width: 100%; }
   .staff-event-options { inset-inline: 0 auto; }
 }
+
+.door-event-list { display: grid; list-style: none; gap: .75rem; padding: 0; margin: 0; }
+.door-event-list li + li { border-top: 1px solid var(--border); padding-top: .75rem; }
+.door-event-list p { margin-top: .25rem; font-size: .85rem; }
+.camera-controls { display: grid; gap: .7rem; margin-top: 1rem; }
+.camera-controls[hidden], .camera-controls [hidden] { display: none; }
+.camera-controls video { display: block; width: min(100%, 28rem); max-height: 65vh; border-radius: .6rem; background: #152520; }
+.camera-controls p:empty { display: none; }

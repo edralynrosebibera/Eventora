@@ -1,21 +1,22 @@
 {% extends "events/staff/staff_base.html" %}
+{% load static %}
 {% block title %}Check in{% endblock %}
 {% block content %}
 <header class="staff-heading">
-  <a href="{% url 'staff-events' %}#events">← All staff events</a>
+  <a href="{% if door_mode %}{% url 'door-events' %}{% else %}{% url 'staff-events' %}#events{% endif %}">← All staff events</a>
   <div class="spread">
     <h1>Ticket check-in</h1>
-    <a class="button outline" href="{% url 'attendees' event.pk %}">View attendees</a>
+    {% if not door_mode %}<a class="button outline" href="{% url 'attendees' event.pk %}">View attendees</a>{% endif %}
   </div>
 </header>
 {% include "events/staff/event_picker.html" with page="check-in" %}
 <section class="panel padded staff-narrow check-in-card" aria-labelledby="ticket-entry-title">
   <div class="spread">
     <h2 id="ticket-entry-title">Enter a ticket code</h2>
-    <span class="tag green">{{ checked_in }} / {{ registered }} checked in</span>
+    <span class="tag green" data-check-in-total>{{ checked_in }} / {{ registered }} checked in</span>
   </div>
   <p class="muted staff-hint" id="{{ form.ticket_code.auto_id }}_helptext">{{ form.ticket_code.help_text }}</p>
-  <form class="staff-form check-in-form" method="post" novalidate>
+  <form class="staff-form check-in-form" method="post" data-check-in-form novalidate>
     {% csrf_token %}
     <div class="field">
       {{ form.ticket_code.label_tag }}
@@ -24,12 +25,22 @@
     </div>
     <button class="button" type="submit">Check in</button>
   </form>
+  <div class="camera-controls" data-camera-panel hidden>
+    <div class="actions">
+      <button type="button" class="button outline" data-start-camera>Open camera</button>
+      <button type="button" class="button outline" data-stop-camera hidden>Stop camera</button>
+    </div>
+    <p class="muted" data-camera-status role="status"></p>
+    <video data-camera-video playsinline muted hidden aria-label="QR camera preview"></video>
+    <div data-camera-result role="status" aria-atomic="true" hidden></div>
+  </div>
   {% if result %}
-    <div role="status" aria-atomic="true" class="result narrow {{ tone }}">
+    <div role="status" aria-atomic="true" class="result narrow {{ tone }}" data-manual-result>
       <strong>{{ result }}</strong>
       {% if attendee %}<div>{{ attendee }}</div>{% endif %}
       {% if first_check_in %}<div>First check-in: {{ first_check_in|date:"M j, Y g:i:s A" }} Cebu time</div>{% endif %}
     </div>
   {% endif %}
 </section>
+<script type="module" src="{% static 'events/react/staff/camera.js' %}"></script>
 {% endblock %}

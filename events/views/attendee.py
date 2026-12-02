@@ -1,21 +1,26 @@
 import secrets
 from base64 import b64encode
+from functools import partial
 from io import BytesIO
 
 import qrcode
 from qrcode.image.svg import SvgPathImage
+from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
-from django.http import Http404
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from ..booking import attending, cancel, waitlist_position
 from ..forms.attendee import LookupForm, RegistrationForm
-from ..models import Event, Registration
+from ..models import Event, EventPhoto, Registration
+from ..notifications import send_registration_email
+from ..operations import audit, lookup_client_ip, retry_after
+from ..roles import is_organizer
 from .shared import event_data, upcoming_events
 
 
@@ -52,6 +57,8 @@ def save_registration(request, event, form, *, join_waitlist=False):
                     status=Registration.Status.WAITLISTED if full else Registration.Status.CONFIRMED,
                 )
                 request.session["ticket_id"] = registration.pk
+                lookup_url = request.build_absolute_uri(reverse("ticket-lookup"))
+                transaction.on_commit(partial(send_registration_email, registration, lookup_url), robust=True)
                 return redirect("ticket")
 
 
@@ -109,6 +116,13 @@ def register(request):
 def ticket_lookup(request):
     form = LookupForm(request.POST if request.method == "POST" else None)
     if request.method == "POST":
+        retry = retry_after("ticket-lookup", lookup_client_ip(request),
+                            limit=settings.EVENTORA_LOOKUP_LIMIT, window=300)
+        if retry:
+            form.add_error(None, "Too many ticket lookups. Please try again shortly.")
+            response = render(request, "events/attendee/lookup.html", {"form": form}, status=429)
+            response["Retry-After"] = str(retry)
+            return response
         if form.is_valid():
             registration = Registration.objects.filter(
                 ticket_code=form.cleaned_data["ticket_code"],
@@ -138,7 +152,10 @@ def cancel_ticket(request, pk):
     with transaction.atomic():
         event = get_object_or_404(Event.objects.select_for_update(), pk=registration.event_id)
         registration = get_object_or_404(event.registrations, pk=pk)
+        was_cancelled = registration.status == Registration.Status.CANCELLED
         if cancel(registration):
+            if not was_cancelled:
+                audit("Registration cancelled", actor_label=registration.full_name, event=event, details="Attendee cancelled via ticket lookup.")
             messages.success(request, "Registration cancelled.")
         else:
             messages.error(request, "Checked-in registrations cannot be cancelled.")
@@ -159,5 +176,18 @@ def render_ticket(request, registration):
         "registration": registration, "event": registration.event,
         "qr": qr, "waitlist_position": position,
     })
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@require_GET
+def event_photo(request, filename):
+    photos = EventPhoto.objects.all() if is_organizer(request.user) else EventPhoto.objects.filter(event__status="published")
+    photo = get_object_or_404(photos, image=f"event-photos/{filename}")
+    try:
+        source = photo.image.open("rb")
+    except FileNotFoundError as exc:
+        raise Http404 from exc
+    response = FileResponse(source, filename=filename)
     response["Cache-Control"] = "private, no-store"
     return response

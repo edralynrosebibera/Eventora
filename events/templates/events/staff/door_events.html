@@ -1,0 +1,17 @@
+﻿{% extends "events/staff/staff_base.html" %}
+{% block title %}Door check-in{% endblock %}
+{% block content %}
+<header class="staff-heading"><h1>Door check-in</h1><p>Choose an event to scan or enter ticket codes.</p></header>
+<section class="panel padded staff-narrow" aria-label="Events available for check-in">
+  <ul class="door-event-list">
+    {% for event in events %}
+      <li class="spread">
+        <div><strong>{{ event.title }}</strong><p class="muted">{{ event.starts_at|date:"M j, Y, g:i A" }} Cebu time</p></div>
+        <a class="button" href="{% url 'check-in' event.pk %}">Check in</a>
+      </li>
+    {% empty %}
+      <li>No events are scheduled for check-in.</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

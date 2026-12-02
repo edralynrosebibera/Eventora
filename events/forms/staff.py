@@ -1,6 +1,8 @@
 from django import forms
+from django.contrib.auth.forms import UserCreationForm
 
 from ..models import Event, EventPhoto
+from ..roles import STAFF_ROLES
 
 
 class CheckInForm(forms.Form):
@@ -72,3 +74,14 @@ class EventForm(forms.ModelForm):
             "starts_at": forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}),
             "ends_at": forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}),
         }
+
+
+class StaffAccountForm(UserCreationForm):
+    role = forms.ChoiceField(choices=STAFF_ROLES, initial="Door staff")
+
+    class Meta(UserCreationForm.Meta):
+        fields = ("username", "first_name", "role")
+
+
+class StaffRoleForm(forms.Form):
+    role = forms.ChoiceField(choices=STAFF_ROLES)

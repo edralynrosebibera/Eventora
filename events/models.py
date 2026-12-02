@@ -103,3 +103,22 @@ class EventPhoto(models.Model):
 
     class Meta:
         ordering = ["pk"]
+
+
+class AuditEntry(models.Model):
+    event = models.ForeignKey(Event, on_delete=models.SET_NULL, null=True, blank=True)
+    event_title = models.CharField(max_length=200, blank=True)
+    actor = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True)
+    actor_label = models.CharField(max_length=160)
+    action = models.CharField(max_length=40)
+    details = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+
+class RequestThrottle(models.Model):
+    key = models.CharField(max_length=64, primary_key=True)
+    window_start = models.DateTimeField()
+    attempts = models.PositiveIntegerField(default=0)

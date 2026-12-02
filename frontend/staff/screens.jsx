@@ -33,7 +33,7 @@ function Metric({ label, value, note, icon: Icon }) {
   </article>;
 }
 
-export function Dashboard({ events, recent, arrivals, staffName, createUrl }) {
+export function Dashboard({ events, recent, arrivals, staffName, createUrl, teamUrl, auditUrl }) {
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase();
   const matching = recent.filter((row) => [row.name, row.code].some((value) => value.toLowerCase().includes(term)));
@@ -48,7 +48,10 @@ export function Dashboard({ events, recent, arrivals, staffName, createUrl }) {
     <aside className="sidebar">
       <Brand href={urls.dashboard} />
       <nav aria-label="Staff workspace">{navigation.map(([label, href, Icon]) =>
-        <a key={href} href={href}><Icon aria-hidden="true" />{label}</a>)}</nav>
+        <a key={href} href={href}><Icon aria-hidden="true" />{label}</a>)}
+        {teamUrl && <a href={teamUrl}><UsersRound aria-hidden="true" />Staff team</a>}
+        {auditUrl && <a href={auditUrl}><Activity aria-hidden="true" />Audit log</a>}
+      </nav>
       <div className="profile"><span className="avatar">{initials}</span><div>{staffName}<small>Staff</small></div>
         <form method="post" action={urls.logout}><Csrf /><button className="icon-button" aria-label="Sign out" title="Sign out"><LogOut /></button></form>
       </div>

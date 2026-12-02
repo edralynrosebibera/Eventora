@@ -2,10 +2,11 @@
   "name": "eventora",
   "private": true,
   "scripts": {
-    "build": "esbuild frontend/app.jsx --bundle --minify --outdir=events/static/events/react",
+    "build": "esbuild frontend/app.jsx frontend/staff/camera.js --bundle --minify --outdir=events/static/events/react",
     "dev": "npm run build -- --watch"
   },
   "dependencies": {
+    "jsqr": "^1.4.0",
     "lucide-react": "^1.85.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

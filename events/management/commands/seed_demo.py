@@ -1,14 +1,14 @@
-﻿import os
+import os
 from datetime import datetime, time
 from secrets import token_hex
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Permission
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
 from events.models import Event, Registration
+from events.roles import DOOR, ORGANIZER, assign_role, is_organizer
 
 
 class Command(BaseCommand):
@@ -26,13 +26,18 @@ class Command(BaseCommand):
         if created:
             user.set_password(password)
             user.save()
-        if created or (user.is_staff and user.has_perm("events.change_event")):
-            permissions = ["delete_event"]
-            if created:
-                permissions += ["add_event", "view_event", "change_event"]
-            user.user_permissions.add(*Permission.objects.filter(
-                content_type__app_label="events", codename__in=permissions,
-            ))
+        if created or is_organizer(user):
+            assign_role(user, ORGANIZER)
+
+        door_password = os.getenv("DEMO_DOOR_PASSWORD")
+        if door_password:
+            door, door_created = get_user_model().objects.get_or_create(
+                username="demo-door", defaults={"is_staff": True, "first_name": "Demo door staff"},
+            )
+            if door_created:
+                door.set_password(door_password)
+                door.save()
+                assign_role(door, DOOR)
 
         today = timezone.localdate()
         for title, description, venue, starts, ends, capacity in [
