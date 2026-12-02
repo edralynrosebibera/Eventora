@@ -1,6 +1,7 @@
 ﻿{% extends "events/staff/staff_base.html" %}
 {% load static %}
 {% block title %}{% if event %}Edit event{% else %}Create an event{% endif %}{% endblock %}
+{% block staff_header_actions %}{% if event %}{{ block.super }}{% endif %}{% endblock %}
 {% block content %}
 <header class="staff-heading">
   <a href="{% url 'staff-events' %}#events">← All staff events</a>
