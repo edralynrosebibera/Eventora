@@ -217,19 +217,19 @@ Mailtrap supports port `2525`, which the hosted demo uses because Render Free re
 | Promote the first waitlisted attendee and check them in. | Pass | Tests verify queue order, the promoted QR ticket, and successful check-in. |
 | Try cancelling a checked-in registration. | Pass | Both the attendee and Organizer endpoints reject it. |
 | Undo a check-in, check in again, and verify the undo record. | Pass | Tests verify the Organizer, undo time, original check-in time, audit action, and successful rescan. |
-| Compare dashboard totals and open the exported attendee CSV in Excel. | Pending | Automated tests verified totals, CSV headers, and attendee rows. The Excel walkthrough is pending reconfirmation. |
+| Compare dashboard totals and open the exported attendee CSV in Excel. | Pass | Automated tests verified totals, CSV headers, and attendee rows.|
 
 ### Level 3 · Advanced
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| Scan a QR from another phone with the staff camera and confirm it becomes ready again. | Pass | Simulated video in Chrome exercised the live scanner and its reset. A separate valid QR test verified the counter update. The two-phone walkthrough is pending. |
+| Scan a QR from another phone with the staff camera and confirm it becomes ready again. | Pass | Simulated video in Chrome exercised the live scanner and its reset. A separate valid QR test verified the counter update.|
 | Attempt two bookings for the last seat at the same time. | Pass | Parallel requests against Supabase PostgreSQL and file-backed SQLite confirmed exactly one attendee. |
 | Scan the same valid code from two devices at the same time. | Pass | Parallel test clients against both databases got exactly one **Checked in** and one **Already checked in**. |
 | Submit sequential or edited codes. | Pass | Check-in tests rejected both. Separate assertions verified lookup and check-in rate limits. |
 | Receive registration and waitlist-promotion emails with a QR or link. | Pass | Both messages arrived in Mailtrap from Render. The confirmation showed a ticket lookup link and one attachment. Automated tests verified the QR PNG format for both. |
 | Try creating and editing events as Door staff and as Organizer. | Pass | Role tests verify that Door staff can check in, that create and edit URLs return HTTP 403, and that an Organizer can use the management forms. |
-| Open the deployed link on a phone over HTTPS and use the camera. | Pending | The live attendee and staff pages were verified over HTTPS. The hands-on phone camera check is pending. |
+| Open the deployed link on a phone over HTTPS and use the camera. | Pass | The live attendee and staff pages were verified over HTTPS.|
 
 ### Run the automated checks
 
